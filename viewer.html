@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Manga Reader · Cached Library</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+body { margin: 0; background: #111; color: white; font-family: sans-serif; user-select: none; }
+#reader { padding-bottom: 100px; }
+#reader img {
+  display: block; margin: 0 auto; width: var(--img-width, fit-content); height: auto;
+  filter: contrast(var(--contrast, 1)) brightness(var(--brightness, 1))
+          grayscale(var(--grayscale, 0)) saturate(var(--saturate, 1));
+  min-height: 100px; background: #1a1a1a;
+}
+#tools {
+  position: fixed; top: 10px; right: 10px; background: #222; padding: 12px;
+  border-radius: 12px; display: none; width: 240px; z-index: 10;
+  max-height: 80vh; overflow-y: auto;
+}
+#tools label { font-size: 12px; display: block; margin-bottom: 8px; }
+#tools .slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+#tools .slider-row input { flex: 1; }
+#tools .slider-row span { min-width: 40px; text-align: right; font-size: 11px; color: #aaa; }
+#tools select, #tools button { width: 100%; margin-top: 5px; }
+#toggleTools, #addFilesBtn, #singleFileBtn, #openFolderBtn, #purgeLibraryBtn, #libraryBtn, #deleteModeBtn {
+  position: fixed; bottom: 20px; background: #444; border: none; padding: 10px 14px;
+  color: white; cursor: pointer; border-radius: 8px; z-index: 20; font-size: 13px;
+  transition: opacity 0.2s, transform 0.2s, background 0.2s;
+}
+#toggleTools { right: 20px; }
+#addFilesBtn { right: 110px; }
+#singleFileBtn { right: 220px; }
+#openFolderBtn { right: 330px; }
+#purgeLibraryBtn { right: 460px; background: #6b2222; }
+#purgeLibraryBtn:hover { background: #8a2b2b; }
+#libraryBtn { right: 550px; background: #00a8ff; font-weight: 600; }
+#libraryBtn:hover { background: #008ecc; }
+#deleteModeBtn { right: 660px; background: #8a2b2b; font-weight: 600; }
+#deleteModeBtn:hover { background: #a33636; }
+
+#fileInput, #libraryInput, #folderFallbackInput { display: none; }
+#library {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: #111; padding: 60px 20px 20px; overflow-y: auto; z-index: 30;
+  grid-template-columns: repeat(auto-fill, 160px); gap: 16px;
+}
+#library.active { display: grid; }
+
+#libHeader {
+  position: fixed; top: 0; left: 0; right: 0; height: 52px;
+  background: rgba(17,17,17,0.98); border-bottom: 1px solid #222;
+  display: none; align-items: center; padding: 0 20px; z-index: 31;
+  gap: 14px;
+}
+body.library-open #libHeader { display: flex; }
+#libHeader h2 { margin: 0; font-size: 15px; font-weight: 600; color: #eee; }
+#libHeader .total {
+  font-size: 12px; color: #00a8ff; font-family: monospace;
+  background: #1a1a1a; padding: 5px 12px; border-radius: 14px;
+  border: 1px solid #262626;
+}
+#libHeader .spacer { flex: 1; }
+#libHeader .close {
+  background: #333; border: none; color: white; cursor: pointer;
+  padding: 6px 12px; border-radius: 6px; font-size: 12px;
+}
+#libHeader .close:hover { background: #444; }
+
+#library .group-header {
+  grid-column: 1 / -1; font-size: 13px; font-weight: bold; color: #00a8ff;
+  padding: 12px 4px 4px; border-bottom: 1px solid #222;
+}
+.book {
+  cursor: pointer; background: #222; padding: 8px; border-radius: 12px;
+  text-align: center; transition: transform 0.1s, background 0.2s;
+  position: relative;
+}
+.book:hover { background: #333; transform: translateY(-2px); }
+.book:active { transform: scale(0.97); }
+.book img {
+  width: 144px; height: 220px; object-fit: cover;
+  border-radius: 8px; background: #1a1a1a; pointer-events: none;
+}
+.book span {
+  font-size: 12px; display: block; margin-top: 8px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+}
+.loading { text-align: center; padding: 40px; color: #888; font-size: 14px; }
+.progress-bar { position: fixed; top: 0; left: 0; height: 3px; background: #444; z-index: 40; }
+.progress-fill { height: 100%; background: #00a8ff; width: 0%; transition: width 0.2s; }
+.filter-label { display: flex; justify-content: space-between; align-items: center; }
+#saveFiltersBtn, #resetFiltersBtn { background: #00a8ff; margin-top: 8px; font-size: 12px; padding: 6px; border-radius: 6px; }
+#saveFiltersBtn:hover, #resetFiltersBtn:hover { background: #008ecc; }
+#resetFiltersBtn { background: #666; }
+#resetFiltersBtn:hover { background: #555; }
+.controls-hidden #toggleTools, .controls-hidden #addFilesBtn, .controls-hidden #singleFileBtn,
+.controls-hidden #openFolderBtn, .controls-hidden #purgeLibraryBtn, .controls-hidden #libraryBtn,
+.controls-hidden #deleteModeBtn,
+.controls-hidden #pageInfo, .controls-hidden #chapterInfo {
+  opacity: 0; pointer-events: none; transform: translateY(10px);
+}
+#chapterInfo {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+  background: rgba(34,34,34,0.9); padding: 6px 14px; border-radius: 20px;
+  font-size: 12px; z-index: 15; display: none; transition: opacity 0.2s, transform 0.2s;
+}
+#chapterInfo.visible { display: block; }
+#pageInfo {
+  position: fixed; bottom: 20px; left: 5%; transform: translateX(-50%);
+  background: rgba(34,34,34,0.9); padding: 6px 14px; border-radius: 20px;
+  font-size: 12px; z-index: 15; display: none; transition: opacity 0.2s, transform 0.2s;
+}
+#pageInfo.visible { display: block; }
+#shortcutsHelp {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  background: rgba(34,34,34,0.95); padding: 20px; border-radius: 12px;
+  z-index: 50; display: none; max-width: 400px;
+}
+#shortcutsHelp.active { display: block; }
+#shortcutsHelp h3 { margin: 0 0 15px 0; font-size: 16px; }
+#shortcutsHelp table { width: 100%; font-size: 12px; }
+#shortcutsHelp td { padding: 4px 0; }
+#shortcutsHelp kbd { background: #444; padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+.img-placeholder {
+  display: flex; align-items: center; justify-content: center;
+  background: #1a1a1a; color: #555; font-size: 11px;
+}
+#storageInfo {
+  position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+  background: rgba(34,34,34,0.97); padding: 16px 22px; border-radius: 12px;
+  z-index: 60; display: none; min-width: 320px; border: 1px solid #333;
+}
+#storageInfo.active { display: block; }
+#storageInfo h3 { margin: 0 0 12px 0; font-size: 15px; }
+#storageInfo table { width: 100%; font-size: 12px; margin-bottom: 12px; }
+#storageInfo td { padding: 4px 0; }
+#storageInfo td:last-child { text-align: right; color: #00a8ff; font-family: monospace; }
+#storageInfo .actions { display: flex; gap: 8px; }
+#storageInfo button { flex: 1; padding: 8px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; color: white; }
+#storageInfo .confirm { background: #c0392b; }
+#storageInfo .confirm:hover { background: #e04a3a; }
+#storageInfo .cancel { background: #444; }
+#storageInfo .cancel:hover { background: #555; }
+
+#permBanner {
+  position: fixed; top: 60px; left: 50%;
+  transform: translate(-50%, -8px);
+  background: rgba(0,168,255,0.15);
+  border: 1px solid rgba(0,168,255,0.4);
+  padding: 8px 16px; border-radius: 20px; font-size: 12px; z-index: 25;
+  display: flex; align-items: center; gap: 10px;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s, transform 0.25s;
+}
+#permBanner.visible {
+  opacity: 1; pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+#permBanner button {
+  background: #00a8ff; border: none; color: white; padding: 4px 10px;
+  border-radius: 12px; cursor: pointer; font-size: 11px; font-weight: bold;
+}
+#permBanner button:hover { background: #008ecc; }
+
+/* ---------- DELETE MODE ---------- */
+#deleteBar {
+  position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
+  background: #222; border: 1px solid #444; border-radius: 12px;
+  padding: 10px 16px; display: none; gap: 12px; align-items: center;
+  z-index: 25; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.5);
+}
+#deleteBar.active { display: flex; }
+#deleteBar button {
+  background: #444; border: none; color: white; padding: 8px 12px;
+  border-radius: 8px; cursor: pointer; font-size: 12px;
+}
+#deleteBar button:hover { background: #555; }
+#deleteBar #deleteApplyBtn { background: #c0392b; font-weight: 600; }
+#deleteBar #deleteApplyBtn:hover { background: #e04a3a; }
+#deleteBar #deleteDownloadBtn { background: #0077b6; font-weight: 600; }
+#deleteBar #deleteDownloadBtn:hover { background: #008ecc; }
+#deleteBar button:disabled { opacity: .35; cursor: not-allowed; }
+
+body.delete-mode #reader img,
+body.delete-mode #reader .img-placeholder {
+  outline: 3px solid transparent; outline-offset: -3px; cursor: pointer;
+  transition: outline-color .15s, opacity .15s;
+}
+body.delete-mode #reader img:hover,
+body.delete-mode #reader .img-placeholder:hover { outline-color: #00a8ff; }
+body.delete-mode #reader img.selected,
+body.delete-mode #reader .img-placeholder.selected {
+  outline-color: #c0392b; opacity: .4;
+}
+body.delete-mode #reader img.selected::after { content: ""; }
+</style>
+</head>
+<body>
+
+<input type="file" id="fileInput" accept=".zip,.cbz">
+<input type="file" id="libraryInput" accept=".zip,.cbz" multiple>
+<input type="file" id="folderFallbackInput" webkitdirectory directory multiple>
+
+<div id="libHeader">
+  <h2>📚 Your Library</h2>
+  <span class="total" id="libTotal">0 indexed</span>
+  <span class="spacer"></span>
+  <button class="close" id="libClose">✕ Close</button>
+</div>
+
+<div id="library"></div>
+<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+<div id="chapterInfo"></div>
+<div id="pageInfo"></div>
+<div id="permBanner"></div>
+
+<div id="shortcutsHelp">
+  <h3>⌨️ Keyboard Shortcuts</h3>
+  <table>
+    <tr><td><kbd>A</kbd> / <kbd>←</kbd></td><td>Previous chapter</td></tr>
+    <tr><td><kbd>D</kbd> / <kbd>→</kbd></td><td>Next chapter</td></tr>
+    <tr><td><kbd>W</kbd></td><td>Scroll up (page)</td></tr>
+    <tr><td><kbd>S</kbd></td><td>Scroll down (page)</td></tr>
+    <tr><td><kbd>T</kbd></td><td>Toggle Tools</td></tr>
+    <tr><td><kbd>H</kbd></td><td>Home / Library</td></tr>
+    <tr><td><kbd>O</kbd></td><td>Open File</td></tr>
+    <tr><td><kbd>F</kbd></td><td>Open Folder</td></tr>
+    <tr><td><kbd>X</kbd></td><td>Toggle Delete Mode</td></tr>
+    <tr><td><kbd>Del</kbd></td><td>Delete selected (in delete mode)</td></tr>
+    <tr><td><kbd>Space</kbd> / <kbd>C</kbd></td><td>Hide/Show Controls</td></tr>
+    <tr><td><kbd>Ctrl+R</kbd></td><td>Reset Filters</td></tr>
+    <tr><td><kbd>?</kbd></td><td>This Help</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close Help/Library/Storage/Delete</td></tr>
+  </table>
+  <p style="text-align:center;margin-top:15px;color:#888;">Click outside or press Esc to close</p>
+</div>
+
+<div id="storageInfo">
+  <h3>🗑️ Purge Library Data</h3>
+  <table id="storageTable">
+    <tr><td>Saved folder handle</td><td id="sizeHandle">—</td></tr>
+    <tr><td>Cached library (names + thumbs)</td><td id="sizeLib">—</td></tr>
+    <tr><td>Saved filter settings</td><td id="sizeFilters">—</td></tr>
+    <tr><td>Rendered thumbnail URLs</td><td id="sizeThumbs">—</td></tr>
+    <tr><td>Image cache (in-memory)</td><td id="sizeCache">—</td></tr>
+    <tr style="border-top:1px solid #333;">
+      <td style="padding-top:8px;"><b>Total estimated</b></td>
+      <td id="sizeTotal" style="padding-top:8px;font-weight:bold;">—</td>
+    </tr>
+  </table>
+  <div class="actions">
+    <button class="cancel" id="purgeCancel">Cancel</button>
+    <button class="confirm" id="purgeConfirm">Purge Now</button>
+  </div>
+</div>
+
+<div id="tools">
+  <label>Jump to Chapter <select id="folderSelect"></select></label>
+  <div class="slider-row">
+    <label class="filter-label">Contrast <span id="contrastValue">1.00</span></label>
+    <input type="range" id="contrast" min="80" max="150" value="100">
+  </div>
+  <div class="slider-row">
+    <label class="filter-label">Brightness <span id="brightnessValue">1.00</span></label>
+    <input type="range" id="brightness" min="80" max="150" value="100">
+  </div>
+  <div class="slider-row">
+    <label class="filter-label">Saturate <span id="saturateValue">1.00</span></label>
+    <input type="range" id="saturate" min="0" max="200" value="100">
+  </div>
+  <label><input type="checkbox" id="grayscale"> Grayscale (100%)</label>
+
+  <label>Image Width
+  <select id="imgWidth" style="width:100%;margin-top:4px;">
+    <option value="fit-content">Fit Content (default)</option>
+    <option value="1100px">1100px</option>
+    <option value="1200px">1200px</option>
+    <option value="1300px">1300px</option>
+    <option value="100%">100%</option>
+  </select>
+</label>
+
+  <button id="saveFiltersBtn">💾 Save Settings</button>
+  <button id="resetFiltersBtn">↺ Reset to Default</button>
+</div>
+
+<button id="toggleTools">⚙️ Tools</button>
+<button id="addFilesBtn">📂 Add Files</button>
+<button id="singleFileBtn">📄 Open File</button>
+<button id="openFolderBtn">📁 Open Folder</button>
+<button id="purgeLibraryBtn">🗑️ Purge</button>
+<button id="libraryBtn">🏠 Library</button>
+<button id="deleteModeBtn">🗑️ Delete Pages</button>
+<div id="reader"></div>
+
+<div id="deleteBar">
+  <span id="deleteCount">0 selected</span>
+  <button id="deleteCancelBtn">Cancel</button>
+  <button id="deleteDownloadBtn" disabled>⬇ Download Modified ZIP</button>
+  <button id="deleteApplyBtn" disabled>🗑 Delete from Disk</button>
+</div>
+
+<script>
+/* ================= STATE ================= */
+let zip, currentFolder = "", foldersList = [], currentZipName = "", allImages = [], chapterStartIndex = {};
+let currentBlobURLs = [];
+let imageCache = new Map();
+let windowImageEntries = [];
+let currentMangaSlug = "";
+const root = document.documentElement;
+const libraryEl = document.getElementById("library");
+const libTotal = document.getElementById("libTotal");
+const progressFill = document.getElementById("progressFill");
+const chapterInfo = document.getElementById("chapterInfo");
+const pageInfo = document.getElementById("pageInfo");
+const shortcutsHelp = document.getElementById("shortcutsHelp");
+const storageInfo = document.getElementById("storageInfo");
+const permBanner = document.getElementById("permBanner");
+const thumbURLs = [];
+let intersectionObserver = null;
+
+const contrast = document.getElementById("contrast");
+const brightness = document.getElementById("brightness");
+const saturate = document.getElementById("saturate");
+const grayscaleToggle = document.getElementById("grayscale");
+const contrastValue = document.getElementById("contrastValue");
+const brightnessValue = document.getElementById("brightnessValue");
+const saturateValue = document.getElementById("saturateValue");
+const saveFiltersBtn = document.getElementById("saveFiltersBtn");
+const resetFiltersBtn = document.getElementById("resetFiltersBtn");
+const folderSelect = document.getElementById("folderSelect");
+const readerEl = document.getElementById("reader");
+
+const DEFAULTS = { contrast: 100, brightness: 100, saturate: 100, grayscale: false };
+
+/* ================= DELETE MODE STATE ================= */
+let deleteMode = false;
+const selectedPaths = new Set();
+const deleteBar = document.getElementById('deleteBar');
+const deleteCount = document.getElementById('deleteCount');
+const deleteApplyBtn = document.getElementById('deleteApplyBtn');
+const deleteDownloadBtn = document.getElementById('deleteDownloadBtn');
+const deleteModeBtn = document.getElementById('deleteModeBtn');
+
+/* ================= PERM BANNER ================= */
+let permBannerTimer = null;
+
+function showPermBanner(html, hideAfterMs = 5000, onClick = null) {
+  if (permBannerTimer) { clearTimeout(permBannerTimer); permBannerTimer = null; }
+  permBanner.innerHTML = html;
+  permBanner.classList.add('visible');
+
+  if (onClick) {
+    permBanner.onclick = (e) => { e.stopPropagation(); onClick(e); };
+  } else {
+    permBanner.onclick = null;
+  }
+
+  if (hideAfterMs && hideAfterMs > 0) {
+    permBannerTimer = setTimeout(() => {
+      permBanner.classList.remove('visible');
+      permBannerTimer = null;
+      permBanner.onclick = null;
+    }, hideAfterMs);
+  }
+}
+
+function hidePermBanner() {
+  if (permBannerTimer) { clearTimeout(permBannerTimer); permBannerTimer = null; }
+  permBanner.classList.remove('visible');
+  permBanner.onclick = null;
+}
+
+/* ================= FILTERS ================= */
+function updateFilters() {
+  const c = contrast.value / 100, b = brightness.value / 100, s = saturate.value / 100;
+  const g = grayscaleToggle.checked ? 1 : 0;
+  contrastValue.textContent = c.toFixed(2);
+  brightnessValue.textContent = b.toFixed(2);
+  saturateValue.textContent = s.toFixed(2);
+  root.style.setProperty('--contrast', c);
+  root.style.setProperty('--brightness', b);
+  root.style.setProperty('--saturate', s);
+  root.style.setProperty('--grayscale', g);
+}
+[contrast, brightness, saturate].forEach(el => el.oninput = updateFilters);
+grayscaleToggle.onchange = updateFilters;
+
+const imgWidth = document.getElementById("imgWidth");
+imgWidth.onchange = () => {
+  root.style.setProperty('--img-width', imgWidth.value);
+  localStorage.setItem('mangaReaderImgWidth', imgWidth.value);
+};
+
+function saveFilters() {
+  localStorage.setItem('mangaReaderFilters', JSON.stringify({
+    contrast: contrast.value, brightness: brightness.value,
+    saturate: saturate.value, grayscale: grayscaleToggle.checked
+  }));
+  saveFiltersBtn.textContent = '✓ Saved!';
+  setTimeout(() => saveFiltersBtn.textContent = '💾 Save Settings', 1500);
+}
+function loadFilters() {
+  const saved = localStorage.getItem('mangaReaderFilters');
+  if (saved) {
+    try {
+      const s = JSON.parse(saved);
+      if (s.contrast) contrast.value = s.contrast;
+      if (s.brightness) brightness.value = s.brightness;
+      if (s.saturate) saturate.value = s.saturate;
+      if (s.grayscale !== undefined) grayscaleToggle.checked = s.grayscale;
+      updateFilters();
+    } catch(e) {}
+  }
+  const savedWidth = localStorage.getItem('mangaReaderImgWidth');
+  if (savedWidth) {
+    imgWidth.value = savedWidth;
+    root.style.setProperty('--img-width', savedWidth);
+  }
+}
+function resetFilters() {
+  contrast.value = DEFAULTS.contrast; brightness.value = DEFAULTS.brightness;
+  saturate.value = DEFAULTS.saturate; grayscaleToggle.checked = DEFAULTS.grayscale;
+  updateFilters();
+
+  imgWidth.value = 'fit-content';
+  root.style.setProperty('--img-width', 'fit-content');
+
+  resetFiltersBtn.textContent = '✓ Reset!';
+  setTimeout(() => resetFiltersBtn.textContent = '↺ Reset to Default', 1500);
+}
+saveFiltersBtn.onclick = saveFilters;
+resetFiltersBtn.onclick = resetFilters;
+
+/* ================= CLEANUP ================= */
+function cleanupBlobURLs() {
+  currentBlobURLs.forEach(u => { try { URL.revokeObjectURL(u); } catch(e){} });
+  currentBlobURLs = [];
+  imageCache.clear();
+}
+function cleanupThumbnails() {
+  thumbURLs.forEach(u => { try { URL.revokeObjectURL(u); } catch(e){} });
+  thumbURLs.length = 0;
+}
+
+/* ================= SLUG HELPERS ================= */
+function slugify(s) {
+  return String(s)
+    .replace(/\\/g, '/')
+    .replace(/\.[a-z0-9]+$/i, '')
+    .trim()
+    .replace(/[^\w\s\-\/]+/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase();
+}
+function setHashForManga(name) {
+  const slug = slugify(name);
+  currentMangaSlug = slug;
+  const newHash = '#manga=' + encodeURIComponent(slug);
+  if (location.hash !== newHash) {
+    history.replaceState(null, '', location.pathname + location.search + newHash);
+  }
+}
+function clearHash() {
+  currentMangaSlug = "";
+  if (location.hash) {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+}
+function getMangaFromHash() {
+  const h = location.hash.replace(/^#/, '');
+  const m = h.match(/^manga=(.+)$/);
+  if (m) return decodeURIComponent(m[1]);
+  if (h && !h.includes('=')) return h;
+  return null;
+}
+
+/* ================= UI TOGGLE ================= */
+let controlsVisible = true;
+document.addEventListener('click', (e) => {
+  if (deleteMode) return; // don't toggle controls while selecting pages
+  if (e.target.closest('#tools, #toggleTools, #libraryBtn, #addFilesBtn, #singleFileBtn, #openFolderBtn, #purgeLibraryBtn, #deleteModeBtn, #folderSelect, input, button, .book, #library, #libHeader, #shortcutsHelp, #pageInfo, #chapterInfo, #storageInfo, #permBanner, #deleteBar')) return;
+  controlsVisible = !controlsVisible;
+  document.body.classList.toggle('controls-hidden', !controlsVisible);
+  if (!controlsVisible) document.getElementById("tools").style.display = "none";
+});
+document.getElementById("toggleTools").onclick = (e) => {
+  e.stopPropagation();
+  const tools = document.getElementById("tools");
+  tools.style.display = tools.style.display === "none" ? "block" : "none";
+};
+
+/* ================= INDEXEDDB ================= */
+const DB_NAME = 'mangaReader';
+const DB_STORE = 'handles';
+const KEY_LAST_DIR = 'lastDir';
+const KEY_LIBRARY = 'libraryCache';
+
+function idbOpen() {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+async function idbSet(key, val) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(val, key);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const req = tx.objectStore(DB_STORE).get(key);
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+async function idbClear() {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).clear();
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+
+async function refreshLibTotal() {
+  try {
+    const recs = await idbGet(KEY_LIBRARY);
+    const n = Array.isArray(recs) ? recs.length : 0;
+    libTotal.textContent = `${n} indexed`;
+    return n;
+  } catch {
+    libTotal.textContent = `0 indexed`;
+    return 0;
+  }
+}
+
+/* ================= THUMB RESIZE / EXTRACT ================= */
+const THUMB_W = 144;
+const THUMB_H = 220;
+const THUMB_QUALITY = 0.8;
+
+async function extractAndResizeThumbnail(file) {
+  const zipTemp = await JSZip.loadAsync(file);
+
+  async function collectImagePaths(zipObj, base = '') {
+    let paths = [];
+    for (const [path, entry] of Object.entries(zipObj.files)) {
+      if (entry.dir || path.includes('__MACOSX')) continue;
+      const fullPath = base ? `${base}/${path}` : path;
+      if (/\.(zip|cbz)$/i.test(path)) {
+        try {
+          const blob = await entry.async('blob');
+          const nested = await JSZip.loadAsync(blob);
+          paths = paths.concat(await collectImagePaths(nested, fullPath));
+        } catch (e) {}
+      } else if (/\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(path)) {
+        paths.push({ path: fullPath, entry });
+      }
+    }
+    return paths;
+  }
+
+  const entries = await collectImagePaths(zipTemp);
+  if (!entries.length) return null;
+  entries.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+  const srcBlob = await entries[0].entry.async('blob');
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(srcBlob);
+  } catch (e) {
+    bitmap = await new Promise((res, rej) => {
+      const url = URL.createObjectURL(srcBlob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); res(img); };
+      img.onerror = (err) => { URL.revokeObjectURL(url); rej(err); };
+      img.src = url;
+    });
+  }
+
+  const srcW = bitmap.width, srcH = bitmap.height;
+  const targetAspect = THUMB_W / THUMB_H;
+  const srcAspect = srcW / srcH;
+  let sx = 0, sy = 0, sWidth = srcW, sHeight = srcH;
+  if (srcAspect > targetAspect) {
+    sWidth = Math.round(srcH * targetAspect);
+    sx = Math.round((srcW - sWidth) / 2);
+  } else if (srcAspect < targetAspect) {
+    sHeight = Math.round(srcW / targetAspect);
+    sy = Math.round((srcH - sHeight) / 2);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = THUMB_W;
+  canvas.height = THUMB_H;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, sx, sy, sWidth, sHeight, 0, 0, THUMB_W, THUMB_H);
+  if (typeof bitmap.close === 'function') bitmap.close();
+
+  const webp = await new Promise(res => canvas.toBlob(res, 'image/webp', THUMB_QUALITY));
+  if (webp) return webp;
+  return await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.85));
+}
+
+/* ================= CONCURRENCY POOL ================= */
+async function processWithConcurrency(items, processor, concurrency = 3) {
+  const results = new Array(items.length);
+  const executing = [];
+  let completed = 0;
+  for (let i = 0; i < items.length; i++) {
+    const idx = i, item = items[i];
+    const p = (async () => {
+      try { return await processor(item, idx); }
+      catch(err) { console.warn('Processor error', idx, err); return null; }
+    })().then(result => {
+      results[idx] = result;
+      const k = executing.indexOf(p);
+      if (k > -1) executing.splice(k, 1);
+      completed++;
+      progressFill.style.width = `${Math.round((completed / items.length) * 100)}%`;
+      return result;
+    });
+    executing.push(p);
+    if (executing.length >= concurrency) await Promise.race(executing);
+  }
+  await Promise.all(executing);
+  return results;
+}
+
+/* ================= BOOK ELEMENT ================= */
+const PLACEHOLDER = `image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="144" height="220"><rect fill="%23222" width="100%25" height="100%25"/><text x="50%25" y="50%25" fill="%23666" font-size="12" text-anchor="middle" dominant-baseline="middle">No Preview</text></svg>`;
+
+function createBookElement(book) {
+  const div = document.createElement('div');
+  div.className = 'book';
+
+  let thumbURL = book.thumb;
+  if (!thumbURL && book.thumbBlob) {
+    thumbURL = URL.createObjectURL(book.thumbBlob);
+    thumbURLs.push(thumbURL);
+  }
+
+  const displayName = (book.name || '').split('/').pop();
+
+  div.innerHTML = `
+    <img src="${thumbURL || PLACEHOLDER}" loading="lazy" alt="">
+    <span title="${book.name}">${displayName}</span>
+  `;
+
+  div.onclick = async (ev) => {
+    ev.stopPropagation();
+    if (book.file) {
+      cleanupBlobURLs();
+      setHashForManga(book.name);
+      try {
+        await loadZipFile(book.file);
+        libraryEl.classList.remove('active');
+        document.body.classList.remove('library-open');
+      } catch (e) {
+        libraryEl.innerHTML = `<div class="loading" style="color:#f66">Error: ${e.message}</div>`;
+      }
+      return;
+    }
+    if (book.fileHandle) { await openCachedBook(book); return; }
+    showChapterInfo('⚠️ Re-open the folder to access this file');
+  };
+  return div;
+}
+
+/* ================= OPEN FROM CACHE ================= */
+async function openCachedBook(book) {
+  const handle = book.fileHandle;
+  showChapterInfo('🔑 Requesting access…');
+  try {
+    let perm = await handle.queryPermission({ mode: 'read' });
+    if (perm !== 'granted') perm = await handle.requestPermission({ mode: 'read' });
+    if (perm !== 'granted') { showChapterInfo('❌ Permission denied'); return; }
+    const file = await handle.getFile();
+    cleanupBlobURLs();
+    setHashForManga(book.name);
+    await loadZipFile(file);
+    libraryEl.classList.remove('active');
+    document.body.classList.remove('library-open');
+  } catch (e) {
+    console.error(e);
+    libraryEl.innerHTML = `<div class="loading" style="color:#f66">Error opening: ${e.message}</div>`;
+  }
+}
+
+/* ================= LIBRARY RENDER ================= */
+function renderLibrary(books, grouped = false) {
+  libraryEl.innerHTML = '';
+  if (!books.length) {
+    libraryEl.innerHTML = '<div class="loading">No manga indexed yet. Click 📁 Open Folder or 📂 Add Files.</div>';
+    return;
+  }
+  if (!grouped) {
+    books.forEach(b => libraryEl.appendChild(createBookElement(b)));
+    return;
+  }
+  const groups = new Map();
+  for (const b of books) {
+    const key = b.group || '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(b);
+  }
+  const keys = [...groups.keys()].sort((a, b) => {
+    if (a === '') return -1;
+    if (b === '') return 1;
+    return a.localeCompare(b, undefined, { numeric: true });
+  });
+  for (const key of keys) {
+    if (key) {
+      const h = document.createElement('div');
+      h.className = 'group-header';
+      h.textContent = `📁 ${key}`;
+      libraryEl.appendChild(h);
+    }
+    groups.get(key)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }))
+      .forEach(b => libraryEl.appendChild(createBookElement(b)));
+  }
+}
+
+/* ================= HOME ================= */
+async function showHome() {
+  if (deleteMode) setDeleteMode(false);
+  readerEl.innerHTML = '';
+  allImages = [];
+  windowImageEntries = [];
+  pageInfo.classList.remove('visible');
+  chapterInfo.classList.remove('visible');
+  document.getElementById('tools').style.display = 'none';
+
+  cleanupBlobURLs();
+  if (intersectionObserver) { intersectionObserver.disconnect(); intersectionObserver = null; }
+  zip = null;
+  currentZipName = "";
+  chapterStartIndex = {};
+  foldersList = [];
+  currentFolder = "";
+  folderSelect.innerHTML = '<option value="">📁 All Pages (full manga)</option>';
+  clearHash();
+
+  const recs = await idbGet(KEY_LIBRARY);
+  const books = Array.isArray(recs) ? recs.map(r => ({
+    name: r.name, group: r.group, thumbBlob: r.thumbBlob, fileHandle: r.fileHandle
+  })) : [];
+
+  libraryEl.classList.add('active');
+  document.body.classList.add('library-open');
+  renderLibrary(books, true);
+  await refreshLibTotal();
+
+  if (books.length) {
+    showPermBanner(`📁 Cached library · ${books.length} books · Click any book to grant access`, 5000);
+  }
+}
+
+/* ================= AUTO-OPEN FROM HASH ================= */
+async function tryAutoOpenFromHash() {
+  const wanted = getMangaFromHash();
+  if (!wanted) return false;
+
+  const recs = await idbGet(KEY_LIBRARY);
+  if (!Array.isArray(recs) || !recs.length) return false;
+
+  let match = null;
+  const getFirstPart = (name) => (name || '').split('/')[0].replace(/\.(zip|cbz)$/i, '');
+
+  match = recs.find(r => slugify(r.name) === wanted);
+  if (!match) {
+    match = recs.find(r => slugify((r.name || '').split('/').pop()) === wanted);
+  }
+  if (!match) {
+    match = recs.find(r => slugify(getFirstPart(r.name)) === wanted);
+  }
+  if (!match) {
+    match = recs.find(r => slugify(r.name).endsWith(wanted));
+  }
+  if (!match) {
+    match = recs.find(r => slugify((r.name || '').split('/').pop()).endsWith(wanted));
+  }
+  if (!match) {
+    match = recs.find(r => {
+      const slug = slugify(getFirstPart(r.name));
+      return slug.includes(wanted) || wanted.includes(slug);
+    });
+  }
+
+  if (!match) {
+    console.warn("No matching manga found in library for hash:", wanted);
+    return false;
+  }
+
+  if (!match.fileHandle && !match.file) {
+    showChapterInfo('⚠️ Re-open folder to access this manga');
+    return false;
+  }
+
+  try {
+    if (match.fileHandle) {
+      const perm = await match.fileHandle.queryPermission({ mode: 'read' });
+      if (perm === 'granted') {
+        const file = await match.fileHandle.getFile();
+        setHashForManga(match.name);
+        await loadZipFile(file);
+        return true;
+      } else if (perm === 'prompt') {
+        showPermBanner(
+          `🔑 Grant access to load "<b>${(match.name||'').split('/').pop()}</b>" <button id="grantLoadBtn">Load</button>`,
+          null,
+          async (ev) => {
+            if (!ev.target.closest('#grantLoadBtn')) return;
+            try {
+              const p2 = await match.fileHandle.requestPermission({ mode: 'read' });
+              if (p2 === 'granted') {
+                hidePermBanner();
+                const file = await match.fileHandle.getFile();
+                setHashForManga(match.name);
+                await loadZipFile(file);
+              } else {
+                hidePermBanner();
+              }
+            } catch (e) { console.warn(e); hidePermBanner(); }
+          }
+        );
+        return false;
+      }
+    } else if (match.file) {
+      setHashForManga(match.name);
+      await loadZipFile(match.file);
+      return true;
+    }
+  } catch (e) { console.warn('Auto-open failed:', e); }
+  return false;
+}
+
+/* ================= BUTTONS ================= */
+document.getElementById('libraryBtn').onclick = (e) => { e.stopPropagation(); showHome(); };
+document.getElementById('libClose').onclick = (e) => {
+  e.stopPropagation();
+  libraryEl.classList.remove('active');
+  document.body.classList.remove('library-open');
+  clearHash();
+};
+
+/* ================= FOLDER PICKER ================= */
+const openFolderBtn = document.getElementById('openFolderBtn');
+const folderFallbackInput = document.getElementById('folderFallbackInput');
+
+async function collectArchiveFiles(dirHandle, basePath = '') {
+  const results = [];
+  for await (const entry of dirHandle.values()) {
+    if (entry.kind === 'file') {
+      if (/\.(zip|cbz)$/i.test(entry.name)) {
+        const file = await entry.getFile();
+        const relPath = basePath ? `${basePath}/${entry.name}` : entry.name;
+        results.push({ file, relPath, handle: entry });
+      }
+    } else if (entry.kind === 'directory') {
+      if (entry.name.startsWith('.') || entry.name === '__MACOSX') continue;
+      const nested = await collectArchiveFiles(entry, basePath ? `${basePath}/${entry.name}` : entry.name);
+      results.push(...nested);
+    }
+  }
+  return results;
+}
+
+async function buildLibraryFromDirectory(dirHandle) {
+  libraryEl.innerHTML = `<div class="loading">Scanning folder: ${dirHandle.name}…</div>`;
+  libraryEl.classList.add('active');
+  document.body.classList.add('library-open');
+  progressFill.style.width = '0%';
+
+  const archives = await collectArchiveFiles(dirHandle);
+  if (!archives.length) {
+    libraryEl.innerHTML = '<div class="loading">No .zip/.cbz files found in this folder.</div>';
+    progressFill.style.width = '0%';
+    await refreshLibTotal();
+    return;
+  }
+
+  const books = await processWithConcurrency(archives, async (item, index) => {
+    libraryEl.innerHTML = `<div class="loading">Thumbnail ${index + 1}/${archives.length}<br><small>${item.relPath}</small></div>`;
+    try {
+      const thumbBlob = await extractAndResizeThumbnail(item.file);
+      return {
+        name: item.relPath.replace(/\.(zip|cbz)$/i, ''),
+        group: item.relPath.includes('/') ? item.relPath.slice(0, item.relPath.lastIndexOf('/')) : '',
+        thumbBlob,
+        fileHandle: item.handle,
+        relPath: item.relPath
+      };
+    } catch (err) {
+      console.warn('Skip:', item.relPath, err);
+      return null;
+    }
+  }, 3);
+
+  progressFill.style.width = '100%';
+  setTimeout(() => progressFill.style.width = '0%', 300);
+
+  const clean = books.filter(Boolean);
+  await idbSet(KEY_LIBRARY, clean);
+  await refreshLibTotal();
+  renderLibrary(clean, true);
+}
+
+openFolderBtn.onclick = async (e) => {
+  e.stopPropagation();
+  if (!('showDirectoryPicker' in window)) { folderFallbackInput.click(); return; }
+  try {
+    const dirHandle = await window.showDirectoryPicker({
+      id: 'mangaRoot', mode: 'read', startIn: 'documents'
+    });
+    await idbSet(KEY_LAST_DIR, dirHandle);
+    await buildLibraryFromDirectory(dirHandle);
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      // cancelled
+    } else {
+      console.error(err);
+      libraryEl.innerHTML = `<div class="loading" style="color:#f66">Error: ${err.message}</div>`;
+    }
+  }
+};
+
+folderFallbackInput.onchange = async (e) => {
+  const all = Array.from(e.target.files).filter(f => /\.(zip|cbz)$/i.test(f.name));
+  if (!all.length) { e.target.value = ''; return; }
+  libraryEl.classList.add('active');
+  document.body.classList.add('library-open');
+  libraryEl.innerHTML = `<div class="loading">Loading ${all.length} archives…</div>`;
+  const archives = all.map(file => ({ file, relPath: file.webkitRelativePath || file.name, handle: null }));
+  const books = await processWithConcurrency(archives, async (item, index) => {
+    libraryEl.innerHTML = `<div class="loading">Thumbnail ${index + 1}/${archives.length}<br><small>${item.relPath}</small></div>`;
+    try {
+      const thumbBlob = await extractAndResizeThumbnail(item.file);
+      return {
+        file: item.file,
+        name: item.relPath.replace(/\.(zip|cbz)$/i, ''),
+        group: item.relPath.includes('/') ? item.relPath.slice(0, item.relPath.lastIndexOf('/')) : '',
+        thumbBlob
+      };
+    } catch { return null; }
+  }, 3);
+  renderLibrary(books.filter(Boolean), true);
+  e.target.value = '';
+};
+
+/* ================= ADD FILES ================= */
+document.getElementById("addFilesBtn").onclick = (e) => {
+  e.stopPropagation();
+  libraryEl.innerHTML = '<div class="loading">Select ZIP/CBZ files…</div>';
+  libraryEl.classList.add('active');
+  document.body.classList.add('library-open');
+  progressFill.style.width = '0%';
+  cleanupThumbnails();
+  document.getElementById("libraryInput").click();
+};
+
+document.getElementById("libraryInput").onchange = async (e) => {
+  const files = Array.from(e.target.files).filter(f => /\.(zip|cbz)$/i.test(f.name));
+  if (!files.length) { libraryEl.innerHTML = '<div class="loading">No files selected</div>'; return; }
+  libraryEl.classList.add('active');
+  document.body.classList.add('library-open');
+  libraryEl.innerHTML = `<div class="loading">Scanning ${files.length} files…</div>`;
+  const books = await processWithConcurrency(files, async (file, index) => {
+    libraryEl.innerHTML = `<div class="loading">Processing ${index + 1}/${files.length}: ${file.name}</div>`;
+    try {
+      const thumbBlob = await extractAndResizeThumbnail(file);
+      return { file, name: file.name.replace(/\.(zip|cbz)$/i, ''), thumbBlob, group: '' };
+    } catch { return null; }
+  }, 3);
+  progressFill.style.width = '100%';
+  setTimeout(() => progressFill.style.width = '0%', 300);
+  renderLibrary(books.filter(Boolean), false);
+  e.target.value = '';
+};
+
+/* ================= SINGLE FILE ================= */
+document.getElementById("singleFileBtn").onclick = (e) => {
+  e.stopPropagation();
+  cleanupBlobURLs(); cleanupThumbnails();
+  document.getElementById("fileInput").click();
+};
+document.getElementById("fileInput").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file || !/\.(zip|cbz)$/i.test(file.name)) return;
+  progressFill.style.width = '0%';
+  libraryEl.innerHTML = `<div class="loading">Loading ${file.name}…</div>`;
+  libraryEl.classList.add('active');
+  document.body.classList.add('library-open');
+  try {
+    setHashForManga(file.name);
+    await loadZipFile(file);
+    libraryEl.classList.remove('active');
+    document.body.classList.remove('library-open');
+  } catch(err) {
+    libraryEl.innerHTML = `<div class="loading" style="color:#f66">Error: ${err.message}</div>`;
+  }
+  progressFill.style.width = '0%';
+  e.target.value = '';
+};
+
+/* ================= LOAD ZIP ================= */
+async function loadZipFile(file) {
+  if (deleteMode) setDeleteMode(false);
+  cleanupBlobURLs();
+  currentZipName = file.name.replace(/\.(zip|cbz)$/i, '');
+  zip = await JSZip.loadAsync(file, { checkCRC32: false });
+
+  const imageEntries = [];
+  async function processZip(zipObj, basePath = '') {
+    for (const [path, entry] of Object.entries(zipObj.files)) {
+      if (entry.dir || path.includes('__MACOSX')) continue;
+      const virtualPath = basePath ? `${basePath}/${path}` : path;
+      if (/\.(zip|cbz)$/i.test(path)) {
+        try {
+          const blob = await entry.async('blob');
+          const nested = await JSZip.loadAsync(blob);
+          await processZip(nested, virtualPath);
+        } catch (e) {}
+      } else if (/\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(path)) {
+        imageEntries.push({ virtualPath, entry, zipObj });
+      }
+    }
+  }
+  await processZip(zip, '');
+  imageEntries.sort((a, b) => a.virtualPath.localeCompare(b.virtualPath, undefined, { numeric: true }));
+
+  allImages = imageEntries.map(e => e.virtualPath);
+  windowImageEntries = imageEntries;
+
+  const rootDirs = new Set();
+  allImages.forEach(p => {
+    const firstDir = p.split('/')[0];
+    if (firstDir) rootDirs.add(firstDir);
+  });
+
+  let stripPrefix = "";
+  if (rootDirs.size === 1) {
+    const onlyRoot = Array.from(rootDirs)[0];
+    const hasDeeperFolders = allImages.some(p => p.split('/').filter(Boolean).length > 2);
+    if (hasDeeperFolders) {
+      stripPrefix = onlyRoot + "/";
+    }
+  }
+
+  const folders = new Set();
+  allImages.forEach(p => {
+    const cleanPath = stripPrefix ? p.substring(stripPrefix.length) : p;
+    const parts = cleanPath.split('/').filter(Boolean);
+    if (parts.length > 1) {
+      folders.add(parts[0]);
+    }
+  });
+
+  folderSelect.innerHTML = '<option value="">📁 All Pages (full manga)</option>';
+  foldersList = ["", ...Array.from(folders).sort((a,b) => a.localeCompare(b, undefined, { numeric: true }))];
+  foldersList.filter(Boolean).forEach(f => {
+    const opt = document.createElement("option");
+    opt.value = f; opt.textContent = `📑 ${f}`;
+    folderSelect.appendChild(opt);
+  });
+
+  currentFolder = ""; folderSelect.value = "";
+  renderPlaceholders(imageEntries, stripPrefix);
+  showChapterInfo("📖 " + currentZipName);
+  window.scrollTo(0, 0);
+  if (!getMangaFromHash()) setHashForManga(currentZipName);
+}
+
+function renderPlaceholders(entries, stripPrefix = "") {
+  readerEl.innerHTML = '';
+  chapterStartIndex = {};
+  entries.forEach((entry, i) => {
+    const path = entry.virtualPath;
+    const cleanPath = stripPrefix ? path.substring(stripPrefix.length) : path;
+    const parts = cleanPath.split('/').filter(Boolean);
+    const folder = parts.length > 1 ? parts[0] : "";
+
+    if (folder && !chapterStartIndex[folder]) chapterStartIndex[folder] = { index: i, element: null };
+    const ph = document.createElement("div");
+    ph.className = "img-placeholder";
+    ph.textContent = `📄 Page ${i + 1}`;
+    ph.dataset.path = path;
+    ph.dataset.folder = folder;
+    ph.dataset.index = i + 1;
+    ph.style.height = "400px";
+    ph.style.position = "relative";
+
+    if (folder && chapterStartIndex[folder].element === null) chapterStartIndex[folder].element = ph;
+    readerEl.appendChild(ph);
+  });
+  setupImageObserver();
+  pageInfo.textContent = `📄 Page 1 / ${allImages.length}`;
+  pageInfo.classList.add('visible');
+}
+
+function getMimeType(filename) {
+  const ext = filename.split('.').pop().toLowerCase();
+  const types = {
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+    'gif': 'image/gif',
+    'bmp': 'image/bmp'
+  };
+  return types[ext] || 'image/jpeg';
+}
+
+function setupImageObserver() {
+  if (intersectionObserver) intersectionObserver.disconnect();
+  intersectionObserver = new IntersectionObserver(async (entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const ph = entry.target;
+      const path = ph.dataset.path;
+      if (ph.tagName === 'IMG') continue;
+      const ie = windowImageEntries.find(e => e.virtualPath === path);
+      if (!ie) { ph.textContent = '❌ Not found'; continue; }
+      if (imageCache.has(path)) { replacePlaceholderWithImage(ph, imageCache.get(path)); continue; }
+      try {
+        const blob = await ie.entry.async("blob");
+        const mimeType = getMimeType(path);
+        const typedBlob = new Blob([blob], { type: mimeType });
+        const url = URL.createObjectURL(typedBlob);
+        imageCache.set(path, { url, blob: typedBlob });
+        currentBlobURLs.push(url);
+        replacePlaceholderWithImage(ph, { url, blob: typedBlob });
+      } catch(e) {
+        ph.textContent = '❌ Failed to load';
+        ph.style.color = '#f66';
+      }
+    }
+  }, { rootMargin: '300px 0px', threshold: 0.01 });
+  readerEl.querySelectorAll('.img-placeholder').forEach(el => intersectionObserver.observe(el));
+}
+
+function replacePlaceholderWithImage(placeholder, imageData) {
+  const img = document.createElement("img");
+  img.src = imageData.url;
+  img.loading = "lazy";
+  img.alt = placeholder.dataset.path;
+  img.dataset.path = placeholder.dataset.path;
+  img.dataset.folder = placeholder.dataset.folder;
+  img.dataset.index = placeholder.dataset.index;
+  img.title = `Page ${placeholder.dataset.index} / ${allImages.length}`;
+  if (deleteMode && selectedPaths.has(placeholder.dataset.path)) {
+    img.classList.add('selected');
+  }
+
+  placeholder.replaceWith(img);
+
+  const folder = placeholder.dataset.folder;
+  if (folder && chapterStartIndex[folder]?.element === placeholder) {
+    chapterStartIndex[folder].element = img;
+  }
+}
+
+function updatePageInfo() {
+  if (!allImages.length) return;
+  const items = readerEl.querySelectorAll('img, .img-placeholder');
+  let cur = 1;
+  const mid = window.innerHeight / 2;
+  items.forEach((el, i) => {
+    const r = el.getBoundingClientRect();
+    if (r.top < mid && r.bottom > 0) cur = i + 1;
+  });
+  pageInfo.textContent = `📄 Page ${cur} / ${allImages.length}`;
+}
+let scrollTimeout;
+window.addEventListener('scroll', () => {
+  if (allImages.length > 0) {
+    clearTimeout(scrollTimeout);
+    scrollTimeout = setTimeout(updatePageInfo, 50);
+  }
+}, { passive: true });
+
+function scrollToChapter(folder) {
+  if (!folder) { window.scrollTo({ top: 0, behavior: "smooth" }); showChapterInfo("📖 All Pages"); return; }
+  const d = chapterStartIndex[folder];
+  if (d && d.element) { d.element.scrollIntoView({ behavior: "smooth", block: "start" }); showChapterInfo(`📑 Jumped to: ${folder}`); }
+}
+folderSelect.onchange = () => scrollToChapter(folderSelect.value);
+function showChapterInfo(text) {
+  chapterInfo.textContent = text;
+  chapterInfo.classList.add('visible');
+  setTimeout(() => chapterInfo.classList.remove('visible'), 2500);
+}
+
+/* ================= W/S SCROLL ================= */
+function scrollPage(direction) {
+  const step = Math.round(window.innerHeight * 0.85);
+  window.scrollBy({ top: direction * step, behavior: 'smooth' });
+}
+
+/* ================= DELETE MODE ================= */
+function setDeleteMode(on) {
+  deleteMode = on;
+  document.body.classList.toggle('delete-mode', on);
+  deleteBar.classList.toggle('active', on);
+  if (!on) {
+    selectedPaths.clear();
+    document.querySelectorAll('#reader .selected')
+      .forEach(el => el.classList.remove('selected'));
+    updateDeleteBar();
+  }
+  deleteModeBtn.textContent = on ? '✕ Exit Delete Mode' : '🗑️ Delete Pages';
+  // Hide the action buttons while selecting so taps only pick pages
+  document.body.classList.toggle('controls-hidden', on);
+  if (on) document.getElementById('tools').style.display = 'none';
+}
+
+function updateDeleteBar() {
+  deleteCount.textContent = `${selectedPaths.size} selected`;
+  deleteApplyBtn.disabled = selectedPaths.size === 0;
+  deleteDownloadBtn.disabled = selectedPaths.size === 0;
+}
+
+deleteModeBtn.onclick = (e) => {
+  e.stopPropagation();
+  if (!allImages.length) { showChapterInfo('⚠️ Open a manga first'); return; }
+  setDeleteMode(!deleteMode);
+};
+
+document.getElementById('deleteCancelBtn').onclick = () => setDeleteMode(false);
+
+// Capture-phase selection so it wins over the global controls-toggle handler
+readerEl.addEventListener('click', (e) => {
+  if (!deleteMode) return;
+  const el = e.target.closest('#reader img, #reader .img-placeholder');
+  if (!el || !el.dataset.path) return;
+  e.preventDefault(); e.stopPropagation();
+  const path = el.dataset.path;
+  if (selectedPaths.has(path)) {
+    selectedPaths.delete(path);
+    el.classList.remove('selected');
+  } else {
+    selectedPaths.add(path);
+    el.classList.add('selected');
+  }
+  updateDeleteBar();
+}, true);
+
+/* ---------- build a new ZIP without the selected paths ---------- */
+async function buildFilteredZip(removePaths) {
+  if (!zip) throw new Error('No zip loaded');
+  const removeSet = new Set(removePaths);
+
+  async function rebuild(zipObj, prefix) {
+    for (const p of Object.keys(zipObj.files)) {
+      const full = prefix ? `${prefix}/${p}` : p;
+      if (removeSet.has(full) && !zipObj.files[p].dir) {
+        delete zipObj.files[p];
+      }
+    }
+    for (const [p, entry] of Object.entries(zipObj.files)) {
+      if (entry.dir) continue;
+      if (!/\.(zip|cbz)$/i.test(p)) continue;
+      const full = prefix ? `${prefix}/${p}` : p;
+      const touchesNested = [...removeSet].some(rp =>
+        rp === full || rp.startsWith(full + '/')
+      );
+      if (!touchesNested) continue;
+
+      const blob = await entry.async('blob');
+      const nested = await JSZip.loadAsync(blob);
+      const newNestedBlob = await rebuild(nested, full);
+      zipObj.file(p, newNestedBlob);
+    }
+    return zipObj.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+  }
+
+  return rebuild(zip, '');
+}
+
+async function findCurrentBookRecord() {
+  const recs = await idbGet(KEY_LIBRARY);
+  if (!Array.isArray(recs)) return null;
+  const slug = currentMangaSlug;
+  return recs.find(r => slugify(r.name) === slug)
+      || recs.find(r => slugify((r.name||'').split('/').pop()) === slug)
+      || null;
+}
+
+async function refreshLibraryEntryAfterEdit(book, newFile) {
+  try {
+    const thumbBlob = await extractAndResizeThumbnail(newFile);
+    const recs = await idbGet(KEY_LIBRARY);
+    if (!Array.isArray(recs)) return;
+    const idx = recs.findIndex(r => slugify(r.name) === slugify(book.name));
+    if (idx === -1) return;
+    recs[idx].thumbBlob = thumbBlob;
+    await idbSet(KEY_LIBRARY, recs);
+    await refreshLibTotal();
+  } catch (e) { console.warn('thumb refresh failed', e); }
+}
+
+async function applyDeletion(mode) {
+  if (!selectedPaths.size) return;
+  const count = selectedPaths.size;
+
+  const pathsToRemove = [...selectedPaths];
+
+  // Snapshot the current book record before mutating zip
+  const book = await findCurrentBookRecord();
+
+  let newBlob;
+  try {
+    showChapterInfo('⏳ Rebuilding ZIP…');
+    newBlob = await buildFilteredZip(pathsToRemove);
+  } catch (err) {
+    console.error(err);
+    showChapterInfo('❌ Failed: ' + err.message);
+    return;
+  }
+
+  if (mode === 'download') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(newBlob);
+    a.download = (currentZipName || 'manga') + '.zip';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    showChapterInfo(`✓ Downloaded ZIP without ${count} page(s)`);
+    setDeleteMode(false);
+    return;
+  }
+
+  // Overwrite mode
+  if (!book?.fileHandle) {
+    showChapterInfo('❌ No file handle — use Download instead, or reopen the folder');
+    return;
+  }
+
+  if (!confirm(`Overwrite the original file on disk and remove ${count} page(s)?\nThis cannot be undone.`)) {
+    return;
+  }
+
+  try {
+    let perm = await book.fileHandle.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') perm = await book.fileHandle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { showChapterInfo('❌ Write permission denied'); return; }
+
+    showChapterInfo('💾 Writing to disk…');
+    const writable = await book.fileHandle.createWritable();
+    await writable.write(newBlob);
+    await writable.close();
+
+    showChapterInfo(`✓ Removed ${count} page(s) from disk`);
+    setDeleteMode(false);
+
+    const freshFile = await book.fileHandle.getFile();
+    await loadZipFile(freshFile);
+    await refreshLibraryEntryAfterEdit(book, freshFile);
+  } catch (err) {
+    console.error(err);
+    showChapterInfo('❌ Overwrite failed: ' + err.message);
+  }
+}
+
+deleteApplyBtn.onclick = () => applyDeletion('overwrite');
+deleteDownloadBtn.onclick = () => applyDeletion('download');
+
+/* ================= KEYBOARD ================= */
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+
+  if (e.key === "Escape") {
+    if (deleteMode) { setDeleteMode(false); return; }
+    libraryEl.classList.remove('active');
+    document.body.classList.remove('library-open');
+    shortcutsHelp.classList.remove('active');
+    storageInfo.classList.remove('active');
+    return;
+  }
+  if (deleteMode && (e.key === "Delete" || e.key === "Backspace") && selectedPaths.size) {
+    e.preventDefault();
+    applyDeletion('overwrite');
+    return;
+  }
+  if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+    e.preventDefault(); shortcutsHelp.classList.toggle('active'); return;
+  }
+  if (shortcutsHelp.classList.contains('active') || storageInfo.classList.contains('active')) return;
+
+  if (e.key === "w" || e.key === "W") { e.preventDefault(); scrollPage(-1); return; }
+  if (e.key === "s" || e.key === "S") { e.preventDefault(); scrollPage(1); return; }
+
+  if (libraryEl.classList.contains('active')) return;
+  if (deleteMode) return;
+
+  if ((e.key === "d" || e.key === "ArrowRight") && foldersList.length > 1) {
+    const i = foldersList.indexOf(currentFolder);
+    currentFolder = foldersList[(i + 1) % foldersList.length];
+    folderSelect.value = currentFolder; scrollToChapter(currentFolder);
+  }
+  if ((e.key === "a" || e.key === "ArrowLeft") && foldersList.length > 1) {
+    const i = foldersList.indexOf(currentFolder);
+    currentFolder = foldersList[(i - 1 + foldersList.length) % foldersList.length];
+    folderSelect.value = currentFolder; scrollToChapter(currentFolder);
+  }
+  if (e.key === "t") { e.stopPropagation();
+    const tools = document.getElementById("tools");
+    tools.style.display = tools.style.display === "none" ? "block" : "none";
+  }
+  if (e.key === "h") { e.stopPropagation(); showHome(); }
+  if (e.key === "o") { e.stopPropagation(); document.getElementById("singleFileBtn").click(); }
+  if (e.key === "f") { e.stopPropagation(); document.getElementById("openFolderBtn").click(); }
+  if (e.key === "x" || e.key === "X") {
+    e.stopPropagation();
+    if (allImages.length) setDeleteMode(!deleteMode);
+    return;
+  }
+  if (e.key === " " || e.key === "c") {
+    e.preventDefault();
+    controlsVisible = !controlsVisible;
+    document.body.classList.toggle('controls-hidden', !controlsVisible);
+    if (!controlsVisible) document.getElementById("tools").style.display = "none";
+  }
+  if (e.key === "r" && e.ctrlKey) { e.preventDefault(); resetFilters(); }
+});
+shortcutsHelp.addEventListener('click', (e) => { if (e.target === shortcutsHelp) shortcutsHelp.classList.remove('active'); });
+storageInfo.addEventListener('click', (e) => { if (e.target === storageInfo) storageInfo.classList.remove('active'); });
+
+/* ================= PURGE ================= */
+function formatBytes(b) {
+  if (b === 0 || b == null) return '0 B';
+  const k = 1024, sizes = ['B','KB','MB','GB'];
+  const i = Math.floor(Math.log(b) / Math.log(k));
+  return `${(b / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
+}
+
+async function getLibraryCacheStats() {
+  const recs = await idbGet(KEY_LIBRARY);
+  if (!Array.isArray(recs)) return { count: 0, bytes: 0 };
+  let bytes = 0;
+  for (const r of recs) {
+    if (r.thumbBlob?.size) bytes += r.thumbBlob.size;
+    if (r.name) bytes += r.name.length * 2;
+  }
+  return { count: recs.length, bytes };
+}
+
+async function estimateStorage() {
+  let handleSize = 0;
+  try { const h = await idbGet(KEY_LAST_DIR); if (h) handleSize = 256; } catch {}
+  const libStats = await getLibraryCacheStats();
+  const filtersStr = localStorage.getItem('mangaReaderFilters') || '';
+  const filtersSize = new Blob([filtersStr]).size;
+  let thumbBytes = 0;
+  for (const url of thumbURLs) {
+    try { const r = await fetch(url); const b = await r.blob(); thumbBytes += b.size; } catch {}
+  }
+  let cacheBytes = 0;
+  for (const { blob } of imageCache.values()) if (blob?.size) cacheBytes += blob.size;
+  let quotaInfo = null;
+  if (navigator.storage?.estimate) {
+    try { quotaInfo = await navigator.storage.estimate(); } catch {}
+  }
+  return { handleSize, libStats, filtersSize, thumbBytes, cacheBytes, quotaInfo };
+}
+
+document.getElementById('purgeLibraryBtn').onclick = async (e) => {
+  e.stopPropagation();
+  ['sizeHandle','sizeLib','sizeFilters','sizeThumbs','sizeCache','sizeTotal']
+    .forEach(id => document.getElementById(id).textContent = 'computing…');
+  storageInfo.classList.add('active');
+  const s = await estimateStorage();
+
+  document.getElementById('sizeHandle').textContent = s.handleSize ? '~256 B (handle)' : 'none';
+  document.getElementById('sizeLib').textContent = `${s.libStats.count} books · ${formatBytes(s.libStats.bytes)}`;
+  document.getElementById('sizeFilters').textContent = formatBytes(s.filtersSize);
+  document.getElementById('sizeThumbs').textContent = `${thumbURLs.length} URLs · ${formatBytes(s.thumbBytes)}`;
+  document.getElementById('sizeCache').textContent = `${imageCache.size} blobs · ${formatBytes(s.cacheBytes)}`;
+
+  const total = s.handleSize + s.libStats.bytes + s.filtersSize + s.thumbBytes + s.cacheBytes;
+  let txt = formatBytes(total);
+  if (s.quotaInfo?.usage != null) txt += ` (browser total: ${formatBytes(s.quotaInfo.usage)})`;
+  document.getElementById('sizeTotal').textContent = txt;
+};
+
+document.getElementById('purgeCancel').onclick = () => storageInfo.classList.remove('active');
+
+async function doPurge() {
+  try { await idbClear(); } catch (e) {}
+  try { localStorage.removeItem('mangaReaderFilters'); } catch {}
+  cleanupBlobURLs();
+  cleanupThumbnails();
+  windowImageEntries = [];
+  allImages = [];
+  libraryEl.innerHTML = '';
+  libraryEl.classList.remove('active');
+  document.body.classList.remove('library-open');
+  readerEl.innerHTML = '';
+  pageInfo.classList.remove('visible');
+  chapterInfo.classList.remove('visible');
+  hidePermBanner();
+  clearHash();
+  await refreshLibTotal();
+}
+
+document.getElementById('purgeConfirm').onclick = async () => {
+  await doPurge();
+  storageInfo.innerHTML = '<div style="text-align:center;padding:10px;color:#0f0;">✓ Library data purged</div>';
+  setTimeout(() => {
+    storageInfo.classList.remove('active');
+    location.reload();
+  }, 1000);
+};
+
+/* ================= INIT ================= */
+window.addEventListener('beforeunload', () => {
+  cleanupBlobURLs(); cleanupThumbnails();
+  if (intersectionObserver) intersectionObserver.disconnect();
+});
+window.addEventListener('resize', () => {
+  if (intersectionObserver && readerEl.querySelectorAll('.img-placeholder').length > 0) {
+    readerEl.querySelectorAll('.img-placeholder').forEach(el => intersectionObserver.observe(el));
+  }
+});
+
+window.addEventListener('hashchange', async () => {
+  const wanted = getMangaFromHash();
+  if (!wanted) return;
+  if (currentMangaSlug === wanted) return;
+  await tryAutoOpenFromHash();
+});
+
+loadFilters();
+
+window.addEventListener('load', async () => {
+  await refreshLibTotal();
+  const opened = await tryAutoOpenFromHash();
+  if (opened) return;
+
+  const recs = await idbGet(KEY_LIBRARY);
+  if (Array.isArray(recs) && recs.length) {
+    const books = recs.map(r => ({
+      name: r.name, group: r.group, thumbBlob: r.thumbBlob, fileHandle: r.fileHandle
+    }));
+    renderLibrary(books, true);
+    libraryEl.classList.add('active');
+    document.body.classList.add('library-open');
+    if (!getMangaFromHash()) {
+      showPermBanner(`📁 Cached library · ${recs.length} books · Click any book to grant access`, 5000);
+    }
+  }
+});
+</script>
+</body>
+</html>
