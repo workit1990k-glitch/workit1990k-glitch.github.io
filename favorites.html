@@ -99,7 +99,19 @@ function render() {
 // ---- Lightbox close ----
 lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') lightbox.classList.remove('open'); });
-
+  
+window.addEventListener('message', (e) => {
+  if (e.origin !== 'https://workit1990k-glitch.github.io') return;
+  if (!e.data || e.data.type !== 'SAVE_SCREENSHOT') return;
+  const item = e.data.payload;
+  if (!item || !item.dataUrl) return;
+  const list = load();
+  // de-dupe in case the popup got multiple messages
+  if (list.some(x => x.time === item.time)) return;
+  list.unshift(item);
+  save(list);
+  render();
+});
 // ---- Clear all ----
 document.getElementById('clear').addEventListener('click', () => {
   if (confirm('Delete all saved screenshots?')) { save([]); render(); }
