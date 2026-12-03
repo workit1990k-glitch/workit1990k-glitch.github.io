@@ -410,13 +410,6 @@ const fetchChapterImages = async (chapterId, chapterNum, chapterSource, showLog 
       }
     });
 
-      const results = await downloadWithConcurrency(downloadTasks, PARALLEL_IMAGES, (completed, total) => {
-        if (showLog && completed % 10 === 0 && completed < total) {
-          const imgWord = completed === 1 ? 'image' : 'images';
-          log(`⏳ Chapter ${chapterNum}: ${completed}/${total} ${imgWord}...`, 'info');
-        }
-      });
-
       const blobs = [];
       let totalSize = 0, convertedCount = 0, savedBytes = 0;
       const failedDetails = [];
