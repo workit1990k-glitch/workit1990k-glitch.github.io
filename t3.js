@@ -270,19 +270,7 @@ const waitWhilePaused = async () => {
   }
 };
 
-const togglePause = () => {
-  if (!isFetching) return;
-  isPaused = !isPaused;
-  if (isPaused) {
-    log('⏸ Fetching paused', 'warning');
-  } else {
-    log('▶ Fetching resumed', 'info');
-    const resolvers = pauseResolvers;
-    pauseResolvers = [];
-    resolvers.forEach(r => r());
-  }
-  updateCount();
-};
+
   
   // ============ PARALLEL DOWNLOADER ============
 // ============ downloadWithConcurrency — pause-aware ============
