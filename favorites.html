@@ -23,6 +23,7 @@
 <body>
 <h1>My Screenshots</h1>
 <button id="clear">Clear all</button>
+  <button id="paste">Paste screenshot</button>
 <div id="grid"></div>
 <p id="empty" hidden>No screenshots yet. Use the bookmarklet on any page.</p>
 
@@ -99,6 +100,19 @@ function render() {
 // ---- Lightbox close ----
 lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') lightbox.classList.remove('open'); });
+
+document.getElementById('paste').addEventListener('click', async () => {
+  try {
+    const txt = await navigator.clipboard.readText();
+    const item = JSON.parse(txt);
+    if (!item.dataUrl) throw new Error('No dataUrl in clipboard');
+    const list = load();
+    if (!list.some(x => x.time === item.time)) { list.unshift(item); save(list); render(); }
+    alert('Saved: ' + (item.title || item.url));
+  } catch (e) {
+    alert('Paste failed: ' + e.message);
+  }
+});
   
 window.addEventListener('message', (e) => {
   if (e.origin !== 'https://workit1990k-glitch.github.io') return;
