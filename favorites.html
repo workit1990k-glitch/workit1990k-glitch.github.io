@@ -27,7 +27,7 @@
 <p id="empty" hidden>No screenshots yet. Use the bookmarklet on any page.</p>
 
 <div id="lightbox"><img id="lightbox-img" alt=""></div>
-
+<script>
 const KEY = 'screenshots';
 
 // ---- Save incoming screenshot from bookmarklet (#add=...) ----
@@ -118,5 +118,8 @@ window.addEventListener('hashchange', () => {
   }
 });
 
-render();</body>
+render();
+</script>
+</body>
+  
 </html>
