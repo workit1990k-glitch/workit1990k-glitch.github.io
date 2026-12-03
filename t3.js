@@ -41,6 +41,7 @@
   let chapterDataCache = new Map();
   let currentTitleId = '';
   let editions = [];               // [{ id, count, flag }]
+	let selectedEditions = new Set();
   let currentEditionId = '';
   let isLoadingEdition = false;
 
@@ -568,64 +569,65 @@ const fetchChapterImages = async (chapterId, chapterNum, chapterSource, showLog 
   };
 
   /* -------- Edition selector (single-select, filters chapters) -------- */
-  const renderScanlatorFilters = () => {
-    const container = document.getElementById('mdx-scanlator-filters');
-    if (!container) return;
-    container.innerHTML = '';
+const renderScanlatorFilters = () => {
+  const container = document.getElementById('mdx-scanlator-filters');
+  if (!container) return;
+  container.innerHTML = '';
 
-    editions.forEach(ed => {
-      const isActive = ed.id === currentEditionId;
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'mdx-scanlator-chip' + (isActive ? ' active' : '');
-      chip.disabled = isLoadingEdition || isFetching;
-      chip.title = isActive ? 'Currently loaded edition' : 'Click to load this edition';
-      chip.innerHTML = `
-        <span>${ed.flag || '🌐'} ${ed.id}</span>
-        <span class="mdx-scanlator-count">${ed.count}</span>
-      `;
-      chip.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        switchEdition(ed.id);
-      });
-      container.appendChild(chip);
+  editions.forEach(ed => {
+    const isActive = selectedEditions.has(ed.id);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'mdx-scanlator-chip' + (isActive ? ' active' : '');
+    chip.disabled = isFetching;
+    chip.title = isActive ? 'Click to hide this edition' : 'Click to show this edition';
+    chip.innerHTML = `
+      <span>${ed.flag || '🌐'} ${ed.id}</span>
+      <span class="mdx-scanlator-count">${ed.count}</span>
+    `;
+    chip.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleEdition(ed.id);
     });
-  };
+    container.appendChild(chip);
+  });
+};
 
-  const switchEdition = async (editionId) => {
-    if (editionId === currentEditionId || isLoadingEdition || isFetching) return;
-    isLoadingEdition = true;
-    renderScanlatorFilters();
+const toggleEdition = (editionId) => {
+  if (isFetching) return;
 
-    try {
-      log(`🌐 Switching edition → ${editionId}...`, 'info');
-      currentEditionId = editionId;
-      selectedChapters.clear();
-      chapterDataCache.clear();
-
-      allChapters = globalAllChapters.filter(ch => ch.edition === currentEditionId);
-
-      if (allChapters.length) {
-        const last = allChapters[allChapters.length - 1];
-        latestChapter = String(last.number);
-      } else {
-        latestChapter = '?';
-      }
-
-      const summary = document.getElementById('mdx-batch-summary');
-      if (summary) summary.classList.remove('active');
-
-      log(`✓ Loaded ${allChapters.length} chapters for ${editionId}`, 'success');
-    } catch (err) {
-      log(`❌ Edition switch failed: ${err.message}`, 'error');
-    } finally {
-      isLoadingEdition = false;
-      renderScanlatorFilters();
-      renderChapters();
-      updateCount();
+  if (selectedEditions.has(editionId)) {
+    // Don't allow zero editions selected
+    if (selectedEditions.size === 1) {
+      showToast('At least one edition must be selected');
+      return;
     }
-  };
+    selectedEditions.delete(editionId);
+  } else {
+    selectedEditions.add(editionId);
+  }
+
+  // Recompute visible chapters = union of selected editions
+  allChapters = globalAllChapters.filter(ch => selectedEditions.has(ch.edition));
+
+  // Drop selections/cache for chapters no longer visible? Keep cache, prune selection:
+  const visibleIds = new Set(allChapters.map(ch => ch.chapter_id));
+  [...selectedChapters].forEach(id => { if (!visibleIds.has(id)) selectedChapters.delete(id); });
+
+  // Recompute latestChapter across visible set
+  latestChapter = allChapters.length
+    ? String(Math.max(...allChapters.map(ch => parseFloat(ch.number)).filter(n => !isNaN(n))))
+    : '?';
+
+  const summary = document.getElementById('mdx-batch-summary');
+  if (summary) summary.classList.remove('active');
+
+  log(`🌐 Editions active: ${[...selectedEditions].join(', ')} (${allChapters.length} chapters)`, 'info');
+  renderScanlatorFilters();
+  renderChapters();
+  updateCount();
+};
 
   const selectByScanlator = () => {
     if (isFetching || isLoadingEdition) return;
@@ -806,8 +808,8 @@ const fetchChapterImages = async (chapterId, chapterNum, chapterSource, showLog 
         ? `Total: <strong>${formatBytes(fetchedSize)}</strong> (${fetchedCount}/${selectedChapters.size} fetched)`
         : '';
     }
-    if (btnFetch) {
-      btnFetch.disabled = selectedChapters.size === 0 || isFetching || isLoadingEdition;
+      if (btnFetch) {
+      btnFetch.disabled = selectedChapters.size === 0 || isFetching;
       btnFetch.textContent = isFetching ? '⏳ FETCHING...' : `📥 FETCH (${selectedChapters.size} Ch)`;
     }
     if (btnPause) {
@@ -959,87 +961,110 @@ const data = await fetchChapterImages(chapterId, ch.number, ch.source, true);
     updateCount();
   };
 
-  const downloadSelected = async () => {
-    const fetchedChapters = [...selectedChapters].filter(id => {
-      const c = chapterDataCache.get(id);
-      return c && c.blobs.length > 0;
-    });
-    if (fetchedChapters.length === 0 || isDownloading) {
-      log('❌ No fetched chapters to download. Please fetch first!', 'error');
-      return;
-    }
-    isDownloading = true;
-    const downloadBtn = document.getElementById('mdx-download-btn');
-    if (downloadBtn) downloadBtn.disabled = true;
-    log(`📦 Starting download: ${fetchedChapters.length} chapters`, 'info');
+const downloadSelected = async () => {
+  const fetchedChapters = [...selectedChapters].filter(id => {
+    const c = chapterDataCache.get(id);
+    return c && c.blobs.length > 0;
+  });
+  if (fetchedChapters.length === 0 || isDownloading) {
+    log('❌ No fetched chapters to download. Please fetch first!', 'error');
+    return;
+  }
 
-    const selected = allChapters.filter(ch => fetchedChapters.includes(ch.chapter_id));
-    selected.sort((a, b) => {
+  isDownloading = true;
+  const downloadBtn = document.getElementById('mdx-download-btn');
+  if (downloadBtn) downloadBtn.disabled = true;
+  log(`📦 Starting download: ${fetchedChapters.length} chapters (auto-split @ ${formatBytes(MAX_ZIP_SIZE)})`, 'info');
+
+  const selected = allChapters
+    .filter(ch => fetchedChapters.includes(ch.chapter_id))
+    .sort((a, b) => {
       const na = parseFloat(a.number), nb = parseFloat(b.number);
       if (!isNaN(na) && !isNaN(nb)) return na - nb;
       return String(a.number).localeCompare(String(b.number), undefined, { numeric: true });
     });
 
-    let currentZip = new JSZip();
-    let currentZipSize = 0;
-    let zipIndex = 1;
-    let rangeStart = null, rangeEnd = null;
+  let currentZip = new JSZip();
+  let currentZipSize = 0;
+  let zipIndex = 1;
+  let rangeStart = null, rangeEnd = null;
 
-    const saveZip = async (isFinal) => {
-      if (currentZipSize === 0) return;
-      let rangeStr = `part${zipIndex}`;
-      if (rangeStart !== null && rangeEnd !== null) {
-        rangeStr = `Ch${Math.floor(rangeStart)}-${Math.floor(rangeEnd)}`;
-      }
-      const zipName = `${mangaTitle} ${rangeStr}.zip`;
-      log('🗜️ Generating ZIP...', 'info');
-      try {
-        const content = await currentZip.generateAsync({ type: 'blob', compression: 'STORE' });
-        saveAs(content, zipName);
-        log(`✓ Saved: ${zipName}`, 'success');
-      } catch (err) {
-        log(`❌ ZIP save failed: ${err.message}`, 'error');
-      }
-      zipIndex++;
-      currentZip = new JSZip();
-      currentZipSize = 0;
-      rangeStart = null;
-    };
-
-    try {
-      for (let i = 0; i < selected.length; i++) {
-        const ch = selected[i];
-        const cacheData = chapterDataCache.get(ch.chapter_id);
-        if (!cacheData || cacheData.blobs.length === 0) {
-          log(`⚠️ Skipping Chapter ${ch.number} (not fetched)`, 'info');
-          continue;
-        }
-        log(`📦 Adding Chapter ${ch.number} to ZIP...`, 'info');
-        const chapterNum = parseFloat(ch.number);
-        if (rangeStart === null) rangeStart = chapterNum;
-        rangeEnd = chapterNum;
-
-        const folderName = `Ch.${ch.number}${ch.vol ? ' (v' + ch.vol + ')' : ''}${ch.name ? ' - ' + ch.name : ''}`;
-        const folder = currentZip.folder(folderName);
-        cacheData.blobs.forEach(b => {
-          if (b && b.fileName && b.blob) folder.file(b.fileName, b.blob);
-        });
-        currentZipSize += cacheData.size;
-        const mb = (cacheData.size / 1024 / 1024).toFixed(1);
-        const convertNote = cacheData.convertedCount > 0 ? ` | 🎨 ${cacheData.convertedCount}` : '';
-        log(`✓ Added ${cacheData.blobs.length} images (${mb}MB)${convertNote}`, 'success');
-        updateProgress(i + 1, selected.length);
-        if (currentZipSize >= MAX_ZIP_SIZE && i < selected.length - 1) await saveZip(false);
-      }
-      await saveZip(true);
-      log('🎉 Download complete!', 'success');
-    } catch (err) {
-      log(`❌ Download error: ${err.message}`, 'error');
-    } finally {
-      isDownloading = false;
-      if (downloadBtn) downloadBtn.disabled = false;
+  const saveZip = async () => {
+    if (currentZipSize === 0) return;
+    let rangeStr = `part${zipIndex}`;
+    if (rangeStart !== null && rangeEnd !== null) {
+      rangeStr = `Ch${rangeStart}-${rangeEnd}`;
     }
+    const zipName = `${mangaTitle} ${rangeStr}.zip`;
+    log(`🗜️ Generating ZIP part ${zipIndex} (${formatBytes(currentZipSize)})...`, 'info');
+    try {
+      const content = await currentZip.generateAsync({ type: 'blob', compression: 'STORE' });
+      saveAs(content, zipName);
+      log(`✓ Saved: ${zipName}`, 'success');
+    } catch (err) {
+      log(`❌ ZIP save failed: ${err.message}`, 'error');
+    }
+    zipIndex++;
+    currentZip = new JSZip();
+    currentZipSize = 0;
+    rangeStart = null;
+    rangeEnd = null;
   };
+
+  try {
+    for (let i = 0; i < selected.length; i++) {
+      if (fetchCancelled) { log('⏹ Download cancelled', 'warning'); break; }
+
+      const ch = selected[i];
+      const cacheData = chapterDataCache.get(ch.chapter_id);
+      if (!cacheData || cacheData.blobs.length === 0) {
+        log(`⚠️ Skipping Chapter ${ch.number} (not fetched)`, 'info');
+        continue;
+      }
+
+      const chSize = cacheData.size;
+
+      // If adding this chapter would exceed 500 MB AND we already have data, flush first
+      if (currentZipSize > 0 && currentZipSize + chSize > MAX_ZIP_SIZE) {
+        await saveZip();
+      }
+
+      // Add chapter
+      log(`📦 Adding Chapter ${ch.number} to ZIP part ${zipIndex}...`, 'info');
+      if (rangeStart === null) rangeStart = ch.number;
+      rangeEnd = ch.number;
+
+      const folderName = `Ch.${ch.number}${ch.vol ? ' (v' + ch.vol + ')' : ''}${ch.name ? ' - ' + ch.name : ''}`;
+      const folder = currentZip.folder(folderName);
+      cacheData.blobs.forEach(b => {
+        if (b && b.fileName && b.blob) folder.file(b.fileName, b.blob);
+      });
+      currentZipSize += chSize;
+
+      const mb = (chSize / 1024 / 1024).toFixed(1);
+      const convertNote = cacheData.convertedCount > 0 ? ` | 🎨 ${cacheData.convertedCount}` : '';
+      log(`✓ Added ${cacheData.blobs.length} images (${mb}MB)${convertNote} — part total ${formatBytes(currentZipSize)}`, 'success');
+      updateProgress(i + 1, selected.length);
+
+      // Immediately flush if we've hit/passed 500 MB
+      if (currentZipSize >= MAX_ZIP_SIZE) {
+        await saveZip();
+      }
+    }
+
+    // Flush any remaining data
+    if (currentZipSize > 0) {
+      await saveZip();
+    }
+
+    log('🎉 Download complete!', 'success');
+  } catch (err) {
+    log(`❌ Download error: ${err.message}`, 'error');
+  } finally {
+    isDownloading = false;
+    if (downloadBtn) downloadBtn.disabled = false;
+  }
+};
 
   const setupEventListeners = () => {
     const closeBtn = document.getElementById('mdx-close');
@@ -1111,8 +1136,13 @@ mangaTitle = safe(rawTitle) || 'manga';
       if (!globalAllChapters.length) throw new Error('No chapters found for this manga');
 
       editions = buildEditions(globalAllChapters);
-      currentEditionId = editions[0].id;
-      allChapters = globalAllChapters.filter(ch => ch.edition === currentEditionId);
+      // Select ALL editions by default (multi-select)
+      selectedEditions = new Set(editions.map(e => e.id));
+      allChapters = globalAllChapters.slice();   // show everything
+
+      latestChapter = allChapters.length
+        ? String(Math.max(...allChapters.map(ch => parseFloat(ch.number)).filter(n => !isNaN(n))))
+        : '?';
 
       if (allChapters.length) {
         const last = allChapters[allChapters.length - 1];
