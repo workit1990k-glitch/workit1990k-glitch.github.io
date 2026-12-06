@@ -102,7 +102,7 @@
   .editable:hover { background: #f8fafc; }
   .editable:focus { background: #f1f5f9; box-shadow: 0 0 0 2px #1e293b inset; }
 
-  /* Inline editable with preset dropdown */
+  /* Inline preset cell — select sits invisibly over the text */
   .preset-cell { position: relative; }
   .preset-cell select {
     position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
@@ -133,54 +133,18 @@
     font-size: .78rem; font-weight: 500; color: #334155;
     text-transform: uppercase; letter-spacing: .3px;
   }
-  .form-group input, .form-group textarea {
+  .form-group input, .form-group textarea, .form-group select {
     padding: 10px 12px; border: 1.5px solid #d1d9e6; border-radius: 12px;
     font-size: .9rem; background: white; transition: .15s; font-family: inherit;
   }
-  .form-group input:focus, .form-group textarea:focus {
+  .form-group select {
+    padding: 6px 10px; font-size: .82rem;
+    background: #f8fafc; color: #334155;
+  }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
     outline: none; border-color: #1e293b; box-shadow: 0 0 0 3px rgba(30,41,59,.1);
   }
   .form-group textarea { resize: vertical; min-height: 42px; }
-
-  /* Combo: input + attached preset dropdown button */
-  .preset-input-wrap {
-    display: flex; align-items: stretch; position: relative;
-    border: 1.5px solid #d1d9e6; border-radius: 12px; background: white;
-    overflow: hidden; transition: .15s;
-  }
-  .preset-input-wrap:focus-within {
-    border-color: #1e293b; box-shadow: 0 0 0 3px rgba(30,41,59,.1);
-  }
-  .preset-input-wrap input {
-    flex: 1; border: none !important; border-radius: 0 !important;
-    box-shadow: none !important; padding: 10px 12px; background: transparent;
-    font-size: .9rem; font-family: inherit; min-width: 0;
-  }
-  .preset-input-wrap input:focus { outline: none; box-shadow: none !important; }
-  .preset-input-wrap .preset-toggle {
-    border: none; border-left: 1px solid #e2e8f0; background: #f8fafc;
-    padding: 0 10px; cursor: pointer; color: #64748b; font-size: .8rem;
-    display: flex; align-items: center; justify-content: center;
-    transition: background .15s;
-  }
-  .preset-input-wrap .preset-toggle:hover { background: #e2e8f0; color: #1e293b; }
-  .preset-input-wrap .preset-menu {
-    position: absolute; top: calc(100% + 4px); left: 0; right: 0;
-    background: white; border: 1.5px solid #cbd5e1; border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(0,0,0,.12); z-index: 50;
-    max-height: 220px; overflow-y: auto; display: none;
-  }
-  .preset-input-wrap.open .preset-menu { display: block; }
-  .preset-menu .preset-option {
-    padding: 8px 12px; cursor: pointer; font-size: .88rem; color: #1e293b;
-    border-bottom: 1px solid #f1f5f9;
-  }
-  .preset-menu .preset-option:last-child { border-bottom: none; }
-  .preset-menu .preset-option:hover { background: #f1f5f9; }
-  .preset-menu .preset-option.other {
-    color: #64748b; font-style: italic; border-top: 1px solid #e2e8f0;
-  }
-  .preset-menu .preset-option.other:hover { background: #f8fafc; color: #1e293b; }
 
   .file-upload-wrapper { position: relative; overflow: hidden; display: inline-block; width: 100%; }
   .file-upload-wrapper input[type="file"] {
@@ -203,27 +167,6 @@
   }
   .toast-message.fade-out { opacity: 0; }
   .hint { font-size: .8rem; color: #64748b; margin-top: 6px; }
-   .preset-menu .preset-option {
-    display: block;
-    width: 100%;
-    text-align: left;
-    background: transparent;
-    border: none;
-    padding: 8px 12px;
-    cursor: pointer;
-    font-size: .88rem;
-    color: #1e293b;
-    font-family: inherit;
-    border-bottom: 1px solid #f1f5f9;
-    margin: 0;
-  }
-  .preset-menu .preset-option:last-child { border-bottom: none; }
-  .preset-menu .preset-option:hover { background: #f1f5f9; }
-  .preset-menu .preset-option.other {
-    color: #64748b; font-style: italic;
-    border-top: 1px solid #e2e8f0;
-  }
-  .preset-menu .preset-option.other:hover { background: #f8fafc; color: #1e293b; }
 </style>
 </head>
 <body>
@@ -243,7 +186,7 @@
       <button class="btn btn-outline" id="downloadZipBtn">⬇️ Download mangaList.zip</button>
       <button class="btn btn-outline" id="topAddNewBtn">✚ Add new item</button>
     </div>
-    <div class="hint">Auto WebP (75%) · click any cell to edit · presets are editable</div>
+    <div class="hint">Auto WebP (75%) · click any cell to edit · pick a preset then refine it</div>
   </div>
 
   <div class="search-bar" id="searchBar">
@@ -290,34 +233,41 @@
         <input type="text" id="newChapter" placeholder="e.g. 12">
       </div>
 
-      <!-- STATUS: editable input + preset dropdown -->
-      <div class="form-group" style="flex:1 0 160px;">
+      <!-- STATUS: preset select + editable input -->
+      <div class="form-group" style="flex:1 0 170px;">
         <label>Status</label>
-        <div class="preset-input-wrap" data-presets="completed,ongoing" id="wrapStatus">
-          <input type="text" id="newStatus" placeholder="status…" autocomplete="off">
-          <button type="button" class="preset-toggle" title="Pick preset">▾</button>
-          <div class="preset-menu"></div>
-        </div>
+        <select class="preset-select" data-target="newStatus">
+          <option value="">— preset —</option>
+          <option value="completed">completed</option>
+          <option value="ongoing">ongoing</option>
+        </select>
+        <input type="text" id="newStatus" placeholder="status…" autocomplete="off">
       </div>
 
-      <!-- GENRE: editable input + preset dropdown -->
-      <div class="form-group" style="flex:2 0 180px;">
+      <!-- GENRE: preset select + editable input -->
+      <div class="form-group" style="flex:2 0 200px;">
         <label>Genre</label>
-        <div class="preset-input-wrap" data-presets="adventure,comedy,r18,horror" id="wrapGenre">
-          <input type="text" id="newGenre" placeholder="genre…" autocomplete="off">
-          <button type="button" class="preset-toggle" title="Pick preset">▾</button>
-          <div class="preset-menu"></div>
-        </div>
+        <select class="preset-select" data-target="newGenre">
+          <option value="">— preset —</option>
+          <option value="adventure">adventure</option>
+          <option value="comedy">comedy</option>
+          <option value="r18">r18</option>
+          <option value="horror">horror</option>
+        </select>
+        <input type="text" id="newGenre" placeholder="genre (comma-separated ok)…" autocomplete="off">
       </div>
 
-      <!-- COUNTRY: editable input + preset dropdown -->
-      <div class="form-group" style="flex:1 0 140px;">
+      <!-- COUNTRY: preset select + editable input -->
+      <div class="form-group" style="flex:1 0 150px;">
         <label>Country</label>
-        <div class="preset-input-wrap" data-presets="Japanese,Korean,Chinese,Others" id="wrapCountry">
-          <input type="text" id="newCountry" placeholder="country…" autocomplete="off">
-          <button type="button" class="preset-toggle" title="Pick preset">▾</button>
-          <div class="preset-menu"></div>
-        </div>
+        <select class="preset-select" data-target="newCountry">
+          <option value="">— preset —</option>
+          <option value="Japanese">Japanese</option>
+          <option value="Korean">Korean</option>
+          <option value="Chinese">Chinese</option>
+          <option value="Others">Others</option>
+        </select>
+        <input type="text" id="newCountry" placeholder="country…" autocomplete="off">
       </div>
 
       <div class="form-group" style="flex:3 0 220px;">
@@ -344,6 +294,7 @@
   const WEBP_QUALITY = 0.75;
   const ZIP_NAME = 'mangalist.zip';
 
+  // Preset options used by the inline table dropdowns
   const PRESETS = {
     status:  ['completed', 'ongoing'],
     genre:   ['adventure', 'comedy', 'r18', 'horror'],
@@ -380,127 +331,50 @@
   const newGenre = document.getElementById('newGenre');
   const newCountry = document.getElementById('newCountry');
 
-  // ---------- PRESET INPUT WIDGET ----------
-  // Wraps an input with a ▾ button that drops a preset menu.
-  // Clicking a preset writes it into the input — where it remains fully editable.
-  // "Other…" simply focuses the input so you can type anything.
-  // ---------- PRESET INPUT WIDGET ----------
-  // ---------- PRESET INPUT WIDGET (old-Chrome safe) ----------
-  function setupPresetInput(wrapEl) {
-    const input   = wrapEl.querySelector('input');
-    const toggle  = wrapEl.querySelector('.preset-toggle');
-    const menu    = wrapEl.querySelector('.preset-menu');
-    const presets = (wrapEl.dataset.presets || '').split(',').filter(Boolean);
-    let isOpen = false;
-
-    // Build menu items as real buttons
-    function buildMenu() {
-      menu.innerHTML = '';
-      presets.forEach(function (p) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'preset-option';
-        btn.textContent = p;
-        btn.setAttribute('data-value', p);
-        menu.appendChild(btn);
-      });
-      var other = document.createElement('button');
-      other.type = 'button';
-      other.className = 'preset-option other';
-      other.textContent = 'Other… (type your own)';
-      other.setAttribute('data-other', '1');
-      menu.appendChild(other);
-    }
-
-    function openMenu() {
-      buildMenu();
-      wrapEl.classList.add('open');
-      isOpen = true;
-    }
-    function closeMenu() {
-      wrapEl.classList.remove('open');
-      isOpen = false;
-    }
-
-    // Toggle button — click toggles menu; stopPropagation keeps doc listener out
-    toggle.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (isOpen) closeMenu(); else openMenu();
-    });
-
-    // ONE delegated handler on the wrapper handles all option clicks.
-    // This is bulletproof on old Chrome.
-    wrapEl.addEventListener('click', function (e) {
-      var t = e.target;
-      // Walk up to find a .preset-option (in case text node click target is a child)
-      while (t && t !== wrapEl && !(t.classList && t.classList.contains('preset-option'))) {
-        t = t.parentNode;
-      }
-      if (!t || t === wrapEl) return; // clicked outside the menu
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (t.classList.contains('other')) {
-        closeMenu();
-        input.focus();
-        try { input.select(); } catch (err) {}
-        return;
-      }
-      var val = t.getAttribute('data-value');
-      if (val != null) {
+  // ---------- CRUDE PRESET INSERTER ----------
+  // Pick a value in the small select -> it's written into the input, which stays editable.
+  // The select resets afterwards so you can pick the same one again.
+  document.querySelectorAll('.preset-select').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var targetId = sel.getAttribute('data-target');
+      var input = document.getElementById(targetId);
+      if (!input) return;
+      var val = sel.value;
+      if (val) {
         input.value = val;
-        closeMenu();
         input.focus();
+        sel.value = '';
       }
     });
-
-    // Clicking the input itself closes the menu so it doesn't overlap typing
-    input.addEventListener('focus', function () {
-      if (isOpen) closeMenu();
-    });
-
-    // Outside click closes
-    document.addEventListener('click', function (e) {
-      if (!wrapEl.contains(e.target)) closeMenu();
-    });
-
-    // Esc closes
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' || e.keyCode === 27) closeMenu();
-    });
-  }
-
-  setupPresetInput(document.getElementById('wrapStatus'));
-  setupPresetInput(document.getElementById('wrapGenre'));
-  setupPresetInput(document.getElementById('wrapCountry'));
+  });
 
   // ---------- HELPERS ----------
   function generateId() {
     return Date.now() + '-' + Math.random().toString(36).substring(2, 10);
   }
 
-  function showToast(msg, duration = 2600) {
-    const toast = document.createElement('div');
+  function showToast(msg, duration) {
+    duration = duration || 2600;
+    var toast = document.createElement('div');
     toast.className = 'toast-message';
     toast.textContent = msg;
     document.body.appendChild(toast);
-    setTimeout(() => {
+    setTimeout(function () {
       toast.classList.add('fade-out');
-      setTimeout(() => toast.remove(), 300);
+      setTimeout(function () { toast.remove(); }, 300);
     }, duration);
   }
 
   function revokeAllBlobUrls() {
-    for (const url of blobUrls) URL.revokeObjectURL(url);
+    blobUrls.forEach(function (url) { URL.revokeObjectURL(url); });
     blobUrls.clear();
   }
 
   function escapeHtml(text) {
     if (text == null) return '';
-    return String(text).replace(/[&<>"]/g, m =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
+    return String(text).replace(/[&<>"]/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m];
+    });
   }
 
   function escapeAttr(text) {
@@ -508,51 +382,63 @@
   }
 
   // ---------- IMAGE → WEBP ----------
-  function convertToWebp(file, maxWidth = 800, maxHeight = 1200) {
-    return new Promise((resolve, reject) => {
-      if (!file.type.startsWith('image/')) { reject(new Error('Not an image')); return; }
-      const img = new Image();
-      const objUrl = URL.createObjectURL(file);
-      img.onload = () => {
+  function convertToWebp(file, maxWidth, maxHeight) {
+    maxWidth = maxWidth || 800;
+    maxHeight = maxHeight || 1200;
+    return new Promise(function (resolve, reject) {
+      if (!file.type || file.type.indexOf('image/') !== 0) {
+        reject(new Error('Not an image'));
+        return;
+      }
+      var img = new Image();
+      var objUrl = URL.createObjectURL(file);
+      img.onload = function () {
         URL.revokeObjectURL(objUrl);
-        let { width, height } = img;
-        const ratio = Math.min(1, maxWidth / width, maxHeight / height);
-        const w = Math.round(width * ratio);
-        const h = Math.round(height * ratio);
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
+        var width = img.width, height = img.height;
+        var ratio = Math.min(1, maxWidth / width, maxHeight / height);
+        var w = Math.round(width * ratio);
+        var h = Math.round(height * ratio);
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        canvas.toBlob(blob => {
+        canvas.toBlob(function (blob) {
           if (!blob) { reject(new Error('WebP conversion failed')); return; }
           resolve(blob);
         }, 'image/webp', WEBP_QUALITY);
       };
-      img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('Image load error')); };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('Image load error'));
+      };
       img.src = objUrl;
     });
   }
 
-  async function processImageFile(file) {
-    const webpBlob = await convertToWebp(file);
-    const baseName = (file.name || 'image').replace(/\.[^.]+$/, '');
-    return { webpBlob, fileName: baseName + '.webp' };
+  function processImageFile(file) {
+    return convertToWebp(file).then(function (webpBlob) {
+      var baseName = (file.name || 'image').replace(/\.[^.]+$/, '');
+      return { webpBlob: webpBlob, fileName: baseName + '.webp' };
+    });
   }
 
   // ---------- SEARCH + SORT ----------
-  const SEARCH_FIELDS = ['title', 'altTitle', 'chapter', 'status', 'genre', 'description', 'country'];
+  var SEARCH_FIELDS = ['title', 'altTitle', 'chapter', 'status', 'genre', 'description', 'country'];
 
   function matchesSearch(item) {
     if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return SEARCH_FIELDS.some(f => (item[f] || '').toString().toLowerCase().includes(q));
+    var q = searchQuery.toLowerCase();
+    return SEARCH_FIELDS.some(function (f) {
+      return (item[f] || '').toString().toLowerCase().indexOf(q) !== -1;
+    });
   }
 
   function getVisibleItems() {
-    let list = mediaItems.filter(matchesSearch);
+    var list = mediaItems.filter(matchesSearch);
     if (sortState.key) {
-      const { key, ascending } = sortState;
-      list = [...list].sort((a, b) => {
-        let va, vb;
+      var key = sortState.key, ascending = sortState.ascending;
+      list = list.slice().sort(function (a, b) {
+        var va, vb;
         if (key === 'media') {
           va = (a.mediaFileName || '').toLowerCase();
           vb = (b.mediaFileName || '').toLowerCase();
@@ -568,27 +454,32 @@
     return list;
   }
 
-  // Inline preset cell: visible span + hidden overlay <select>
+  // Inline preset cell: visible span + transparent overlay <select>
   function presetCellHtml(item, field) {
-    const value = item[field] || '';
-    const options = PRESETS[field] || [];
-    const isCustom = value && !options.includes(value);
-    let opts = '<option value="">—</option>';
-    for (const o of options) {
-      opts += `<option value="${escapeAttr(o)}"${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`;
+    var value = item[field] || '';
+    var options = PRESETS[field] || [];
+    var isCustom = value && options.indexOf(value) === -1;
+    var opts = '<option value="">—</option>';
+    for (var i = 0; i < options.length; i++) {
+      var o = options[i];
+      opts += '<option value="' + escapeAttr(o) + '"' + (o === value ? ' selected' : '') + '>' + escapeHtml(o) + '</option>';
     }
-    if (isCustom) opts += `<option value="${escapeAttr(value)}" selected>${escapeHtml(value)} (custom)</option>`;
+    if (isCustom) {
+      opts += '<option value="' + escapeAttr(value) + '" selected>' + escapeHtml(value) + ' (custom)</option>';
+    }
     opts += '<option value="__custom__">Other…</option>';
 
-    return `<div class="preset-cell">
-      <span class="editable" data-field="${field}" data-value="${escapeAttr(value)}">${escapeHtml(value) || '<span style="color:#94a3b8;">—</span>'}</span>
-      <select data-field="${field}" title="Pick preset or Other…">${opts}</select>
-    </div>`;
+    return '<div class="preset-cell">' +
+      '<span class="editable" data-field="' + field + '" data-value="' + escapeAttr(value) + '">' +
+        (escapeHtml(value) || '<span style="color:#94a3b8;">—</span>') +
+      '</span>' +
+      '<select data-field="' + field + '" title="Pick preset or Other…">' + opts + '</select>' +
+    '</div>';
   }
 
   // ---------- RENDER ----------
   function renderTable() {
-    const visible = getVisibleItems();
+    var visible = getVisibleItems();
 
     itemCountBadge.textContent = mediaItems.length + (mediaItems.length === 1 ? ' item' : ' items');
     if (searchQuery && mediaItems.length > 0) {
@@ -608,38 +499,38 @@
     }
     emptyTableMessage.style.display = 'none';
 
-    let html = '';
-    visible.forEach(item => {
-      const mediaHtml = item.mediaDataUrl
-        ? `<div class="media-preview">
-             <img src="${escapeAttr(item.mediaDataUrl)}" alt="media preview">
-             <button class="replace-btn" data-action="replace" data-id="${item.id}">↻</button>
-           </div>`
-        : `<div class="media-preview">
-             <span class="no-image">no image</span>
-             <button class="replace-btn" data-action="replace" data-id="${item.id}">+</button>
-           </div>`;
+    var html = '';
+    visible.forEach(function (item) {
+      var mediaHtml = item.mediaDataUrl
+        ? '<div class="media-preview">' +
+            '<img src="' + escapeAttr(item.mediaDataUrl) + '" alt="media preview">' +
+            '<button class="replace-btn" data-action="replace" data-id="' + item.id + '">↻</button>' +
+          '</div>'
+        : '<div class="media-preview">' +
+            '<span class="no-image">no image</span>' +
+            '<button class="replace-btn" data-action="replace" data-id="' + item.id + '">+</button>' +
+          '</div>';
 
-      html += `<tr data-id="${item.id}">
-        <td>${mediaHtml}</td>
-        <td><span class="editable" contenteditable="true" data-field="title">${escapeHtml(item.title || '')}</span></td>
-        <td><span class="editable" contenteditable="true" data-field="altTitle">${escapeHtml(item.altTitle || '')}</span></td>
-        <td><span class="editable" contenteditable="true" data-field="chapter">${escapeHtml(item.chapter || '')}</span></td>
-        <td>${presetCellHtml(item, 'status')}</td>
-        <td>${presetCellHtml(item, 'genre')}</td>
-        <td><span class="editable" contenteditable="true" data-field="description">${escapeHtml(item.description || '')}</span></td>
-        <td>${presetCellHtml(item, 'country')}</td>
-        <td><button class="delete-btn" data-action="delete" data-id="${item.id}" title="Delete">✕</button></td>
-      </tr>`;
+      html += '<tr data-id="' + item.id + '">' +
+        '<td>' + mediaHtml + '</td>' +
+        '<td><span class="editable" contenteditable="true" data-field="title">' + escapeHtml(item.title || '') + '</span></td>' +
+        '<td><span class="editable" contenteditable="true" data-field="altTitle">' + escapeHtml(item.altTitle || '') + '</span></td>' +
+        '<td><span class="editable" contenteditable="true" data-field="chapter">' + escapeHtml(item.chapter || '') + '</span></td>' +
+        '<td>' + presetCellHtml(item, 'status') + '</td>' +
+        '<td>' + presetCellHtml(item, 'genre') + '</td>' +
+        '<td><span class="editable" contenteditable="true" data-field="description">' + escapeHtml(item.description || '') + '</span></td>' +
+        '<td>' + presetCellHtml(item, 'country') + '</td>' +
+        '<td><button class="delete-btn" data-action="delete" data-id="' + item.id + '" title="Delete">✕</button></td>' +
+      '</tr>';
     });
     tableBody.innerHTML = html;
   }
 
   function updateSortIndicators() {
-    document.querySelectorAll('th').forEach(th => {
-      const ind = th.querySelector('.sort-indicator');
+    document.querySelectorAll('th').forEach(function (th) {
+      var ind = th.querySelector('.sort-indicator');
       if (!ind) return;
-      const key = th.dataset.sortKey;
+      var key = th.dataset.sortKey;
       ind.textContent = (key === sortState.key) ? (sortState.ascending ? '↑' : '↓') : '↕';
     });
   }
@@ -652,17 +543,19 @@
     newStatus.value = '';
     newGenre.value = '';
     newCountry.value = '';
+    // Reset the preset selects too
+    document.querySelectorAll('.preset-select').forEach(function (s) { s.value = ''; });
     newMediaFileInput.value = '';
     mediaFileDisplay.textContent = '📷 Choose image';
   }
 
   // ---------- SEARCH ----------
-  searchInput.addEventListener('input', () => {
+  searchInput.addEventListener('input', function () {
     searchQuery = searchInput.value.trim();
     searchBar.classList.toggle('has-value', searchQuery.length > 0);
     renderTable();
   });
-  clearSearchBtn.addEventListener('click', () => {
+  clearSearchBtn.addEventListener('click', function () {
     searchInput.value = '';
     searchQuery = '';
     searchBar.classList.remove('has-value');
@@ -671,27 +564,27 @@
   });
 
   // ---------- INLINE EDIT (contenteditable fields) ----------
-  tableBody.addEventListener('blur', (e) => {
-    const el = e.target;
+  tableBody.addEventListener('blur', function (e) {
+    var el = e.target;
     if (!el.classList || !el.classList.contains('editable')) return;
     if (el.closest('.preset-cell')) return;
-    const tr = el.closest('tr');
+    var tr = el.closest('tr');
     if (!tr) return;
-    const id = tr.dataset.id;
-    const field = el.dataset.field;
-    const item = mediaItems.find(i => i.id === id);
+    var id = tr.dataset.id;
+    var field = el.dataset.field;
+    var item = mediaItems.find(function (i) { return i.id === id; });
     if (!item) return;
-    const newVal = el.textContent.trim();
+    var newVal = el.textContent.trim();
     if (item[field] !== newVal) {
       item[field] = newVal;
       if (sortState.key === field || searchQuery) renderTable();
     }
   }, true);
 
-  tableBody.addEventListener('keydown', (e) => {
+  tableBody.addEventListener('keydown', function (e) {
     if (!e.target.classList || !e.target.classList.contains('editable')) return;
     if (e.key === 'Enter' && !e.shiftKey) {
-      const field = e.target.dataset.field;
+      var field = e.target.dataset.field;
       if (field !== 'description') {
         e.preventDefault();
         e.target.blur();
@@ -700,85 +593,85 @@
   });
 
   // ---------- PRESET SELECT CHANGE (table cells) ----------
-  tableBody.addEventListener('change', (e) => {
-    const sel = e.target;
+  tableBody.addEventListener('change', function (e) {
+    var sel = e.target;
     if (sel.tagName !== 'SELECT' || !sel.dataset.field) return;
-    const cell = sel.closest('.preset-cell');
-    const tr = sel.closest('tr');
+    var cell = sel.closest('.preset-cell');
+    var tr = sel.closest('tr');
     if (!tr || !cell) return;
-    const item = mediaItems.find(i => i.id === tr.dataset.id);
+    var item = mediaItems.find(function (i) { return i.id === tr.dataset.id; });
     if (!item) return;
-    const field = sel.dataset.field;
+    var field = sel.dataset.field;
 
     if (sel.value === '__custom__') {
-      const current = item[field] || '';
-      const input = prompt(`Custom ${field}:`, current);
+      var current = item[field] || '';
+      var input = prompt('Custom ' + field + ':', current);
       if (input === null) { renderTable(); return; }
       item[field] = input.trim();
     } else {
       item[field] = sel.value;
     }
-    if (sortState.key === field || searchQuery) renderTable();
-    else {
-      const span = cell.querySelector('.editable');
+    if (sortState.key === field || searchQuery) {
+      renderTable();
+    } else {
+      var span = cell.querySelector('.editable');
       if (span) span.textContent = item[field] || '—';
     }
   });
 
   // ---------- DELETE / REPLACE ----------
-  tableBody.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-action]');
+  tableBody.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action]');
     if (!btn) return;
-    const id = btn.dataset.id;
-    const action = btn.dataset.action;
+    var id = btn.dataset.id;
+    var action = btn.dataset.action;
 
     if (action === 'delete') {
-      const item = mediaItems.find(i => i.id === id);
+      var item = mediaItems.find(function (i) { return i.id === id; });
       if (!item) return;
       if (item.mediaDataUrl && blobUrls.has(item.mediaDataUrl)) {
         URL.revokeObjectURL(item.mediaDataUrl);
         blobUrls.delete(item.mediaDataUrl);
       }
-      mediaItems = mediaItems.filter(i => i.id !== id);
+      mediaItems = mediaItems.filter(function (i) { return i.id !== id; });
       renderTable();
       showToast('Item deleted');
     }
 
     if (action === 'replace') {
-      const item = mediaItems.find(i => i.id === id);
-      if (!item) return;
-      const input = document.createElement('input');
+      var item2 = mediaItems.find(function (i) { return i.id === id; });
+      if (!item2) return;
+      var input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
-      input.onchange = async () => {
-        const file = input.files[0];
+      input.onchange = function () {
+        var file = input.files[0];
         if (!file) return;
-        try {
-          const { webpBlob, fileName } = await processImageFile(file);
-          if (item.mediaDataUrl && blobUrls.has(item.mediaDataUrl)) {
-            URL.revokeObjectURL(item.mediaDataUrl);
-            blobUrls.delete(item.mediaDataUrl);
+        processImageFile(file).then(function (res) {
+          if (item2.mediaDataUrl && blobUrls.has(item2.mediaDataUrl)) {
+            URL.revokeObjectURL(item2.mediaDataUrl);
+            blobUrls.delete(item2.mediaDataUrl);
           }
-          const newUrl = URL.createObjectURL(webpBlob);
+          var newUrl = URL.createObjectURL(res.webpBlob);
           blobUrls.add(newUrl);
-          item.mediaDataUrl = newUrl;
-          item.mediaFileName = fileName;
-          item._file = new File([webpBlob], fileName, { type: 'image/webp' });
+          item2.mediaDataUrl = newUrl;
+          item2.mediaFileName = res.fileName;
+          item2._file = new File([res.webpBlob], res.fileName, { type: 'image/webp' });
           renderTable();
           showToast('Image replaced (WebP)');
-        } catch (err) {
+        }).catch(function (err) {
           console.error(err);
           showToast('Conversion failed: ' + err.message);
-        }
+        });
       };
       input.click();
     }
   });
 
   // ---------- SORT ----------
-  document.querySelectorAll('th[data-sort-key]').forEach(th => {
-    th.addEventListener('click', () => {
-      const key = th.dataset.sortKey;
+  document.querySelectorAll('th[data-sort-key]').forEach(function (th) {
+    th.addEventListener('click', function () {
+      var key = th.dataset.sortKey;
       if (sortState.key === key) sortState.ascending = !sortState.ascending;
       else { sortState.key = key; sortState.ascending = true; }
       updateSortIndicators();
@@ -787,54 +680,50 @@
   });
 
   // ---------- ADD ITEM ----------
-  async function addItemFromForm() {
-    const title = newTitle.value.trim();
+  function addItemFromForm() {
+    var title = newTitle.value.trim();
     if (!title) { showToast('Title is required'); return; }
 
-    const file = newMediaFileInput.files[0];
-    let mediaFileName = null, mediaDataUrl = null, mediaFile = null;
+    var file = newMediaFileInput.files[0];
+    var proceed = function (mediaFileName, mediaDataUrl, mediaFile) {
+      mediaItems.push({
+        id: generateId(),
+        title: title,
+        altTitle: newAltTitle.value.trim(),
+        chapter: newChapter.value.trim(),
+        status: newStatus.value.trim(),
+        genre: newGenre.value.trim(),
+        description: newDescription.value.trim(),
+        country: newCountry.value.trim(),
+        mediaFileName: mediaFileName,
+        mediaDataUrl: mediaDataUrl,
+        _file: mediaFile,
+      });
+      renderTable();
+      resetForm();
+    };
 
-    if (file) {
-      try {
-        const { webpBlob, fileName } = await processImageFile(file);
-        mediaFileName = fileName;
-        mediaDataUrl = URL.createObjectURL(webpBlob);
-        blobUrls.add(mediaDataUrl);
-        mediaFile = new File([webpBlob], fileName, { type: 'image/webp' });
-        showToast('Image converted to WebP');
-      } catch (err) {
-        console.error(err);
-        showToast('Image conversion failed: ' + err.message);
-        return;
-      }
-    }
+    if (!file) { proceed(null, null, null); return; }
 
-    mediaItems.push({
-      id: generateId(),
-      title,
-      altTitle: newAltTitle.value.trim(),
-      chapter: newChapter.value.trim(),
-      status: newStatus.value.trim(),
-      genre: newGenre.value.trim(),
-      description: newDescription.value.trim(),
-      country: newCountry.value.trim(),
-      mediaFileName,
-      mediaDataUrl,
-      _file: mediaFile,
+    processImageFile(file).then(function (res) {
+      var url = URL.createObjectURL(res.webpBlob);
+      blobUrls.add(url);
+      showToast('Image converted to WebP');
+      proceed(res.fileName, url, new File([res.webpBlob], res.fileName, { type: 'image/webp' }));
+    }).catch(function (err) {
+      console.error(err);
+      showToast('Image conversion failed: ' + err.message);
     });
-
-    renderTable();
-    resetForm();
   }
 
   addNewItemBtn.addEventListener('click', addItemFromForm);
-  topAddNewBtn.addEventListener('click', () => {
+  topAddNewBtn.addEventListener('click', function () {
     bottomPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     newTitle.focus();
   });
   clearFormBtn.addEventListener('click', resetForm);
 
-  newMediaFileInput.addEventListener('change', () => {
+  newMediaFileInput.addEventListener('change', function () {
     mediaFileDisplay.textContent = newMediaFileInput.files.length
       ? '📎 ' + newMediaFileInput.files[0].name
       : '📷 Choose image';
@@ -842,154 +731,190 @@
 
   // ---------- JSZip ----------
   function ensureJSZipLoaded() {
-    return new Promise((resolve, reject) => {
+    return new Promise(function (resolve, reject) {
       if (window.JSZip) { resolve(); return; }
-      const s = document.createElement('script');
+      var s = document.createElement('script');
       s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error('Failed to load JSZip'));
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('Failed to load JSZip')); };
       document.head.appendChild(s);
     });
   }
 
   // ---------- ZIP UPLOAD ----------
-  zipUploadInput.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
+  zipUploadInput.addEventListener('change', function (e) {
+    var file = e.target.files[0];
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.zip')) { showToast('Please choose a ZIP file'); return; }
+    if (file.name.toLowerCase().indexOf('.zip') === -1) {
+      showToast('Please choose a ZIP file');
+      return;
+    }
 
-    try {
-      await ensureJSZipLoaded();
-      const zip = await JSZip.loadAsync(file);
-
-      let jsonEntry = null;
-      for (const [name, entry] of Object.entries(zip.files)) {
-        if (!entry.dir && name.toLowerCase().endsWith('.json')) { jsonEntry = entry; break; }
-      }
-      if (!jsonEntry) { showToast('No JSON file found in ZIP'); return; }
-
-      const jsonText = await jsonEntry.async('string');
-      let data;
-      try { data = JSON.parse(jsonText); }
-      catch { showToast('Invalid JSON'); return; }
-
-      let arr = null;
-      if (Array.isArray(data)) arr = data;
-      else if (data && Array.isArray(data.items)) arr = data.items;
-      else { showToast('JSON must be an array or { items: [...] }'); return; }
-
-      revokeAllBlobUrls();
-      mediaItems = [];
-
-      for (const entry of arr) {
-        const item = {
-          id: generateId(),
-          title: entry.title || '',
-          altTitle: entry.altTitle || entry.alt_title || '',
-          chapter: entry.chapter || entry.chapterNo || '',
-          status: entry.status || '',
-          genre: entry.genre || '',
-          description: entry.description || '',
-          country: entry.country || '',
-          mediaFileName: entry.mediaFileName || entry.media || null,
-          mediaDataUrl: null,
-          _file: null,
-        };
-
-        if (item.mediaFileName) {
-          let mediaPath = item.mediaFileName.replace(/^\.?\//, '');
-          let mediaEntry = null;
-          for (const [zp, ze] of Object.entries(zip.files)) {
-            if (ze.dir) continue;
-            const norm = zp.replace(/^\.?\//, '');
-            if (norm === mediaPath || norm.endsWith('/' + mediaPath.split('/').pop())) {
-              mediaEntry = ze; break;
-            }
-          }
-          if (mediaEntry) {
-            const rawBlob = await mediaEntry.async('blob');
-            try {
-              const { webpBlob, fileName } = await processImageFile(
-                new File([rawBlob], item.mediaFileName.split('/').pop() || 'image')
-              );
-              item.mediaFileName = fileName;
-              item.mediaDataUrl = URL.createObjectURL(webpBlob);
-              blobUrls.add(item.mediaDataUrl);
-              item._file = new File([webpBlob], fileName, { type: 'image/webp' });
-            } catch (err) {
-              console.warn('Could not re-encode', item.mediaFileName, err);
-              const url = URL.createObjectURL(rawBlob);
-              blobUrls.add(url);
-              item.mediaDataUrl = url;
-              item._file = new File([rawBlob], item.mediaFileName.split('/').pop(), { type: rawBlob.type });
-            }
-          }
+    ensureJSZipLoaded().then(function () {
+      return JSZip.loadAsync(file);
+    }).then(function (zip) {
+      var jsonEntry = null, jsonName = null;
+      var names = Object.keys(zip.files);
+      for (var i = 0; i < names.length; i++) {
+        var n = names[i];
+        var entry = zip.files[n];
+        if (!entry.dir && n.toLowerCase().indexOf('.json') !== -1) {
+          jsonEntry = entry; jsonName = n; break;
         }
-        mediaItems.push(item);
       }
+      if (!jsonEntry) { showToast('No JSON file found in ZIP'); return null; }
 
-      sortState = { key: null, ascending: true };
-      updateSortIndicators();
-      renderTable();
-      showToast(`Loaded ${mediaItems.length} items (images → WebP 75%)`);
-    } catch (err) {
+      return jsonEntry.async('string').then(function (jsonText) {
+        var data;
+        try { data = JSON.parse(jsonText); }
+        catch (err) { showToast('Invalid JSON'); return null; }
+
+        var arr = null;
+        if (Array.isArray(data)) arr = data;
+        else if (data && Array.isArray(data.items)) arr = data.items;
+        else { showToast('JSON must be an array or { items: [...] }'); return null; }
+
+        // Clean old state
+        revokeAllBlobUrls();
+        mediaItems = [];
+
+        // Process sequentially so ordering is stable
+        var chain = Promise.resolve();
+        arr.forEach(function (entryData) {
+          chain = chain.then(function () {
+            var item = {
+              id: generateId(),
+              title: entryData.title || '',
+              altTitle: entryData.altTitle || entryData.alt_title || '',
+              chapter: entryData.chapter || entryData.chapterNo || '',
+              status: entryData.status || '',
+              genre: entryData.genre || '',
+              description: entryData.description || '',
+              country: entryData.country || '',
+              mediaFileName: entryData.mediaFileName || entryData.media || null,
+              mediaDataUrl: null,
+              _file: null,
+            };
+
+            if (!item.mediaFileName) { mediaItems.push(item); return; }
+
+            var mediaPath = item.mediaFileName.replace(/^\.?\//, '');
+            var mediaEntry = null;
+            var basename = mediaPath.split('/').pop();
+            var zipNames = Object.keys(zip.files);
+            for (var j = 0; j < zipNames.length; j++) {
+              var zp = zipNames[j];
+              var ze = zip.files[zp];
+              if (ze.dir) continue;
+              var norm = zp.replace(/^\.?\//, '');
+              if (norm === mediaPath || norm.indexOf('/' + basename) !== -1 || norm === basename) {
+                mediaEntry = ze; break;
+              }
+            }
+            if (!mediaEntry) { mediaItems.push(item); return; }
+
+            return mediaEntry.async('blob').then(function (rawBlob) {
+              var fakeFile = new File([rawBlob], basename || 'image');
+              return processImageFile(fakeFile).then(function (res) {
+                item.mediaFileName = res.fileName;
+                item.mediaDataUrl = URL.createObjectURL(res.webpBlob);
+                blobUrls.add(item.mediaDataUrl);
+                item._file = new File([res.webpBlob], res.fileName, { type: 'image/webp' });
+              }).catch(function (err) {
+                console.warn('Could not re-encode', item.mediaFileName, err);
+                var url = URL.createObjectURL(rawBlob);
+                blobUrls.add(url);
+                item.mediaDataUrl = url;
+                item._file = new File([rawBlob], basename, { type: rawBlob.type });
+              });
+            }).then(function () {
+              mediaItems.push(item);
+            });
+          });
+        });
+
+        return chain.then(function () {
+          sortState = { key: null, ascending: true };
+          updateSortIndicators();
+          renderTable();
+          showToast('Loaded ' + mediaItems.length + ' items (images → WebP 75%)');
+        });
+      });
+    }).catch(function (err) {
       console.error(err);
       showToast('ZIP error: ' + err.message);
-    } finally {
+    }).then(function () {
       zipUploadInput.value = '';
-    }
+    });
   });
 
   // ---------- ZIP DOWNLOAD ----------
-  downloadZipBtn.addEventListener('click', async () => {
+  downloadZipBtn.addEventListener('click', function () {
     if (mediaItems.length === 0) { showToast('Nothing to export'); return; }
-    await ensureJSZipLoaded();
 
-    const zip = new JSZip();
-    const jsonItems = mediaItems.map(item => ({
-      title: item.title,
-      altTitle: item.altTitle,
-      chapter: item.chapter,
-      status: item.status,
-      genre: item.genre,
-      description: item.description,
-      country: item.country,
-      mediaFileName: item.mediaFileName || null,
-    }));
-    zip.file('data.json', JSON.stringify(jsonItems, null, 2));
+    ensureJSZipLoaded().then(function () {
+      var zip = new JSZip();
+      var jsonItems = mediaItems.map(function (item) {
+        return {
+          title: item.title,
+          altTitle: item.altTitle,
+          chapter: item.chapter,
+          status: item.status,
+          genre: item.genre,
+          description: item.description,
+          country: item.country,
+          mediaFileName: item.mediaFileName || null,
+        };
+      });
+      zip.file('data.json', JSON.stringify(jsonItems, null, 2));
 
-    const usedNames = new Set();
-    for (const item of mediaItems) {
-      if (!item.mediaFileName) continue;
-      let name = item.mediaFileName;
-      let i = 1;
-      while (usedNames.has(name)) {
-        const dot = item.mediaFileName.lastIndexOf('.');
-        name = dot > 0
-          ? item.mediaFileName.slice(0, dot) + '_' + i + item.mediaFileName.slice(dot)
-          : item.mediaFileName + '_' + i;
-        i++;
-      }
-      usedNames.add(name);
+      var usedNames = {};
+      var chain = Promise.resolve();
 
-      if (item._file) {
-        zip.file(name, item._file);
-      } else if (item.mediaDataUrl) {
-        try {
-          const blob = await (await fetch(item.mediaDataUrl)).blob();
-          zip.file(name, blob);
-        } catch (e) { console.warn('Could not fetch blob', e); }
-      }
-    }
+      mediaItems.forEach(function (item) {
+        if (!item.mediaFileName) return;
+        var name = item.mediaFileName;
+        var i = 1;
+        while (usedNames[name]) {
+          var dot = item.mediaFileName.lastIndexOf('.');
+          name = dot > 0
+            ? item.mediaFileName.slice(0, dot) + '_' + i + item.mediaFileName.slice(dot)
+            : item.mediaFileName + '_' + i;
+          i++;
+        }
+        usedNames[name] = true;
 
-    const blob = await zip.generateAsync({ type: 'blob' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = ZIP_NAME;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    showToast('Downloaded ' + ZIP_NAME);
+        chain = chain.then(function () {
+          if (item._file) {
+            zip.file(name, item._file);
+            return null;
+          }
+          if (item.mediaDataUrl) {
+            return fetch(item.mediaDataUrl).then(function (r) { return r.blob(); }).then(function (blob) {
+              zip.file(name, blob);
+            }).catch(function (e) {
+              console.warn('Could not fetch blob', e);
+            });
+          }
+          return null;
+        });
+      });
+
+      return chain.then(function () {
+        return zip.generateAsync({ type: 'blob' });
+      }).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = ZIP_NAME;
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        showToast('Downloaded ' + ZIP_NAME);
+      });
+    }).catch(function (err) {
+      console.error(err);
+      showToast('Export error: ' + err.message);
+    });
   });
 
   // ---------- INIT ----------
