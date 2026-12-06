@@ -203,6 +203,27 @@
   }
   .toast-message.fade-out { opacity: 0; }
   .hint { font-size: .8rem; color: #64748b; margin-top: 6px; }
+   .preset-menu .preset-option {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: .88rem;
+    color: #1e293b;
+    font-family: inherit;
+    border-bottom: 1px solid #f1f5f9;
+    margin: 0;
+  }
+  .preset-menu .preset-option:last-child { border-bottom: none; }
+  .preset-menu .preset-option:hover { background: #f1f5f9; }
+  .preset-menu .preset-option.other {
+    color: #64748b; font-style: italic;
+    border-top: 1px solid #e2e8f0;
+  }
+  .preset-menu .preset-option.other:hover { background: #f8fafc; color: #1e293b; }
 </style>
 </head>
 <body>
@@ -364,73 +385,90 @@
   // Clicking a preset writes it into the input — where it remains fully editable.
   // "Other…" simply focuses the input so you can type anything.
   // ---------- PRESET INPUT WIDGET ----------
+  // ---------- PRESET INPUT WIDGET (old-Chrome safe) ----------
   function setupPresetInput(wrapEl) {
-    const input = wrapEl.querySelector('input');
-    const toggle = wrapEl.querySelector('.preset-toggle');
-    const menu = wrapEl.querySelector('.preset-menu');
+    const input   = wrapEl.querySelector('input');
+    const toggle  = wrapEl.querySelector('.preset-toggle');
+    const menu    = wrapEl.querySelector('.preset-menu');
     const presets = (wrapEl.dataset.presets || '').split(',').filter(Boolean);
+    let isOpen = false;
 
+    // Build menu items as real buttons
     function buildMenu() {
       menu.innerHTML = '';
-      presets.forEach(p => {
-        const div = document.createElement('div');
-        div.className = 'preset-option';
-        div.textContent = p;
-        // Use mousedown + preventDefault so input blur doesn't close the menu before we act
-        div.addEventListener('mousedown', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          input.value = p;
-          closeMenu();
-          input.focus();
-        });
-        menu.appendChild(div);
+      presets.forEach(function (p) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-option';
+        btn.textContent = p;
+        btn.setAttribute('data-value', p);
+        menu.appendChild(btn);
       });
-      const other = document.createElement('div');
+      var other = document.createElement('button');
+      other.type = 'button';
       other.className = 'preset-option other';
       other.textContent = 'Other… (type your own)';
-      other.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        closeMenu();
-        input.focus();
-        input.select();
-      });
+      other.setAttribute('data-other', '1');
       menu.appendChild(other);
     }
 
     function openMenu() {
       buildMenu();
       wrapEl.classList.add('open');
+      isOpen = true;
     }
     function closeMenu() {
       wrapEl.classList.remove('open');
-    }
-    function isOpen() {
-      return wrapEl.classList.contains('open');
+      isOpen = false;
     }
 
-    // Toggle button — stopPropagation so the document listener doesn't immediately re-close
-    toggle.addEventListener('click', (e) => {
+    // Toggle button — click toggles menu; stopPropagation keeps doc listener out
+    toggle.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
-      if (isOpen()) closeMenu();
-      else openMenu();
+      if (isOpen) closeMenu(); else openMenu();
     });
 
-    // Clicking the input itself should close the menu (so it doesn't overlap typing)
-    input.addEventListener('click', () => {
-      if (isOpen()) closeMenu();
+    // ONE delegated handler on the wrapper handles all option clicks.
+    // This is bulletproof on old Chrome.
+    wrapEl.addEventListener('click', function (e) {
+      var t = e.target;
+      // Walk up to find a .preset-option (in case text node click target is a child)
+      while (t && t !== wrapEl && !(t.classList && t.classList.contains('preset-option'))) {
+        t = t.parentNode;
+      }
+      if (!t || t === wrapEl) return; // clicked outside the menu
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (t.classList.contains('other')) {
+        closeMenu();
+        input.focus();
+        try { input.select(); } catch (err) {}
+        return;
+      }
+      var val = t.getAttribute('data-value');
+      if (val != null) {
+        input.value = val;
+        closeMenu();
+        input.focus();
+      }
     });
 
-    // Close when clicking outside — but skip if the click originated inside the wrap
-    document.addEventListener('click', (e) => {
+    // Clicking the input itself closes the menu so it doesn't overlap typing
+    input.addEventListener('focus', function () {
+      if (isOpen) closeMenu();
+    });
+
+    // Outside click closes
+    document.addEventListener('click', function (e) {
       if (!wrapEl.contains(e.target)) closeMenu();
     });
 
-    // Esc closes; Enter on input just blurs (normal behaviour)
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeMenu();
+    // Esc closes
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' || e.keyCode === 27) closeMenu();
     });
   }
 
