@@ -363,22 +363,23 @@
   // Wraps an input with a ▾ button that drops a preset menu.
   // Clicking a preset writes it into the input — where it remains fully editable.
   // "Other…" simply focuses the input so you can type anything.
+  // ---------- PRESET INPUT WIDGET ----------
   function setupPresetInput(wrapEl) {
     const input = wrapEl.querySelector('input');
     const toggle = wrapEl.querySelector('.preset-toggle');
     const menu = wrapEl.querySelector('.preset-menu');
     const presets = (wrapEl.dataset.presets || '').split(',').filter(Boolean);
 
-    // Build menu
     function buildMenu() {
       menu.innerHTML = '';
       presets.forEach(p => {
         const div = document.createElement('div');
         div.className = 'preset-option';
         div.textContent = p;
+        // Use mousedown + preventDefault so input blur doesn't close the menu before we act
         div.addEventListener('mousedown', (e) => {
-          // mousedown so it fires before input blurs
           e.preventDefault();
+          e.stopPropagation();
           input.value = p;
           closeMenu();
           input.focus();
@@ -390,6 +391,7 @@
       other.textContent = 'Other… (type your own)';
       other.addEventListener('mousedown', (e) => {
         e.preventDefault();
+        e.stopPropagation();
         closeMenu();
         input.focus();
         input.select();
@@ -404,20 +406,29 @@
     function closeMenu() {
       wrapEl.classList.remove('open');
     }
+    function isOpen() {
+      return wrapEl.classList.contains('open');
+    }
 
+    // Toggle button — stopPropagation so the document listener doesn't immediately re-close
     toggle.addEventListener('click', (e) => {
       e.preventDefault();
-      if (wrapEl.classList.contains('open')) closeMenu();
+      e.stopPropagation();
+      if (isOpen()) closeMenu();
       else openMenu();
     });
 
-    // Also open menu when clicking the input itself? No — input must stay editable.
-    // Close menu when clicking outside
+    // Clicking the input itself should close the menu (so it doesn't overlap typing)
+    input.addEventListener('click', () => {
+      if (isOpen()) closeMenu();
+    });
+
+    // Close when clicking outside — but skip if the click originated inside the wrap
     document.addEventListener('click', (e) => {
       if (!wrapEl.contains(e.target)) closeMenu();
     });
 
-    // Esc closes
+    // Esc closes; Enter on input just blurs (normal behaviour)
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeMenu();
     });
