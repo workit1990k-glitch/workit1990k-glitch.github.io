@@ -32,6 +32,8 @@
   .btn:hover { background: #f8fafc; border-color: #94a3b8; }
   .btn-primary { background: #1e293b; border-color: #1e293b; color: white; }
   .btn-primary:hover { background: #0f172a; border-color: #0f172a; }
+  .btn-merge { background: #0d9488; border-color: #0d9488; color: white; }
+  .btn-merge:hover { background: #0f766e; border-color: #0f766e; }
   .file-input-label { position: relative; overflow: hidden; display: inline-block; }
   .file-input-label input[type="file"] {
     position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
@@ -180,8 +182,12 @@
   <div class="toolbar">
     <div class="button-group">
       <label class="btn btn-primary file-input-label">
-        ⬆️ Upload ZIP
+        ⬆️ Upload ZIP (replace)
         <input type="file" id="zipUploadInput" accept=".zip,application/zip">
+      </label>
+      <label class="btn btn-merge file-input-label">
+        ➕ Upload ZIP (merge)
+        <input type="file" id="zipMergeInput" accept=".zip,application/zip">
       </label>
       <button class="btn btn-outline" id="downloadZipBtn">⬇️ Download mangaList.zip</button>
       <button class="btn btn-outline" id="topAddNewBtn">✚ Add new item</button>
@@ -312,6 +318,7 @@
   const itemCountBadge = document.getElementById('itemCountBadge');
   const filterCountBadge = document.getElementById('filterCountBadge');
   const zipUploadInput = document.getElementById('zipUploadInput');
+  const zipMergeInput = document.getElementById('zipMergeInput');
   const downloadZipBtn = document.getElementById('downloadZipBtn');
   const topAddNewBtn = document.getElementById('topAddNewBtn');
   const addNewItemBtn = document.getElementById('addNewItemBtn');
@@ -741,9 +748,10 @@
     });
   }
 
-  // ---------- ZIP UPLOAD ----------
-  zipUploadInput.addEventListener('change', function (e) {
-    var file = e.target.files[0];
+  // ---------- SHARED ZIP PROCESSING ----------
+  // mode: 'replace' -> clear existing items first
+  // mode: 'merge'   -> keep existing items, append new ones
+  function processZipFile(file, mode) {
     if (!file) return;
     if (file.name.toLowerCase().indexOf('.zip') === -1) {
       showToast('Please choose a ZIP file');
@@ -753,13 +761,13 @@
     ensureJSZipLoaded().then(function () {
       return JSZip.loadAsync(file);
     }).then(function (zip) {
-      var jsonEntry = null, jsonName = null;
+      var jsonEntry = null;
       var names = Object.keys(zip.files);
       for (var i = 0; i < names.length; i++) {
         var n = names[i];
         var entry = zip.files[n];
         if (!entry.dir && n.toLowerCase().indexOf('.json') !== -1) {
-          jsonEntry = entry; jsonName = n; break;
+          jsonEntry = entry; break;
         }
       }
       if (!jsonEntry) { showToast('No JSON file found in ZIP'); return null; }
@@ -774,9 +782,13 @@
         else if (data && Array.isArray(data.items)) arr = data.items;
         else { showToast('JSON must be an array or { items: [...] }'); return null; }
 
-        // Clean old state
-        revokeAllBlobUrls();
-        mediaItems = [];
+        // Replace mode clears existing state; merge keeps it
+        if (mode === 'replace') {
+          revokeAllBlobUrls();
+          mediaItems = [];
+        }
+
+        var startCount = mediaItems.length;
 
         // Process sequentially so ordering is stable
         var chain = Promise.resolve();
@@ -837,15 +849,32 @@
           sortState = { key: null, ascending: true };
           updateSortIndicators();
           renderTable();
-          showToast('Loaded ' + mediaItems.length + ' items (images → WebP 75%)');
+          var added = mediaItems.length - startCount;
+          if (mode === 'merge') {
+            showToast('Merged ' + added + ' new item' + (added === 1 ? '' : 's') + ' (total ' + mediaItems.length + ')');
+          } else {
+            showToast('Loaded ' + mediaItems.length + ' items (images → WebP 75%)');
+          }
         });
       });
     }).catch(function (err) {
       console.error(err);
       showToast('ZIP error: ' + err.message);
     }).then(function () {
+      // Reset both inputs so the same file can be re-selected
       zipUploadInput.value = '';
+      zipMergeInput.value = '';
     });
+  }
+
+  // ---------- ZIP UPLOAD (REPLACE) ----------
+  zipUploadInput.addEventListener('change', function (e) {
+    processZipFile(e.target.files[0], 'replace');
+  });
+
+  // ---------- ZIP UPLOAD (MERGE) ----------
+  zipMergeInput.addEventListener('change', function (e) {
+    processZipFile(e.target.files[0], 'merge');
   });
 
   // ---------- ZIP DOWNLOAD ----------
