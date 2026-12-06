@@ -37,7 +37,6 @@
     position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
   }
 
-  /* Search bar */
   .search-bar {
     display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
     background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 40px;
@@ -74,11 +73,11 @@
   th:nth-child(1), td:nth-child(1) { width: 130px; }
   th:nth-child(2), td:nth-child(2) { width: 140px; }
   th:nth-child(3), td:nth-child(3) { width: 130px; }
-  th:nth-child(4), td:nth-child(4) { width: 110px; }
-  th:nth-child(5), td:nth-child(5) { width: 110px; }
-  th:nth-child(6), td:nth-child(6) { width: 120px; }
+  th:nth-child(4), td:nth-child(4) { width: 100px; }
+  th:nth-child(5), td:nth-child(5) { width: 120px; }
+  th:nth-child(6), td:nth-child(6) { width: 140px; }
   th:nth-child(7), td:nth-child(7) { width: 200px; }
-  th:nth-child(8), td:nth-child(8) { width: 110px; }
+  th:nth-child(8), td:nth-child(8) { width: 120px; }
   th:nth-child(9), td:nth-child(9) { width: 50px; }
 
   .media-preview {
@@ -103,6 +102,14 @@
   .editable:hover { background: #f8fafc; }
   .editable:focus { background: #f1f5f9; box-shadow: 0 0 0 2px #1e293b inset; }
 
+  /* Inline editable with preset dropdown */
+  .preset-cell { position: relative; }
+  .preset-cell select {
+    position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
+  }
+  .preset-cell .editable { cursor: pointer; }
+  .preset-cell .editable:hover { background: #f1f5f9; }
+
   .delete-btn {
     background: transparent; border: 1.5px solid #fecaca; color: #b91c1c;
     width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
@@ -126,14 +133,23 @@
     font-size: .78rem; font-weight: 500; color: #334155;
     text-transform: uppercase; letter-spacing: .3px;
   }
-  .form-group input, .form-group textarea {
+  .form-group input, .form-group textarea, .form-group select {
     padding: 10px 12px; border: 1.5px solid #d1d9e6; border-radius: 12px;
     font-size: .9rem; background: white; transition: .15s; font-family: inherit;
   }
-  .form-group input:focus, .form-group textarea:focus {
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
     outline: none; border-color: #1e293b; box-shadow: 0 0 0 3px rgba(30,41,59,.1);
   }
   .form-group textarea { resize: vertical; min-height: 42px; }
+  /* combo = select + free text input */
+  .combo { display: flex; flex-direction: column; gap: 6px; }
+  .combo .free-text {
+    padding: 8px 12px; border: 1.5px solid #d1d9e6; border-radius: 12px;
+    font-size: .85rem; background: white; font-family: inherit;
+  }
+  .combo .free-text:focus {
+    outline: none; border-color: #1e293b; box-shadow: 0 0 0 3px rgba(30,41,59,.1);
+  }
   .file-upload-wrapper { position: relative; overflow: hidden; display: inline-block; width: 100%; }
   .file-upload-wrapper input[type="file"] {
     position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
@@ -174,13 +190,12 @@
       <button class="btn btn-outline" id="downloadZipBtn">⬇️ Download mangaList.zip</button>
       <button class="btn btn-outline" id="topAddNewBtn">✚ Add new item</button>
     </div>
-    <div class="hint">Auto WebP (75%) · click any cell to edit · click headers to sort</div>
+    <div class="hint">Auto WebP (75%) · click any cell to edit · preset dropdowns allowed</div>
   </div>
 
-  <!-- Search bar -->
   <div class="search-bar" id="searchBar">
     <span class="icon">🔍</span>
-    <input type="text" id="searchInput" placeholder="Search title, alt title, chapter, status, description, country, genre…" autocomplete="off">
+    <input type="text" id="searchInput" placeholder="Search title, alt title, chapter, status, genre, description, country…" autocomplete="off">
     <button class="clear-search" id="clearSearchBtn" title="Clear search">✕</button>
   </div>
 
@@ -221,18 +236,53 @@
         <label>Chapter</label>
         <input type="text" id="newChapter" placeholder="e.g. 12">
       </div>
-      <div class="form-group" style="flex:1 0 110px;">
+
+      <!-- STATUS: combo -->
+      <div class="form-group" style="flex:1 0 150px;">
         <label>Status</label>
-        <input type="text" id="newStatus" placeholder="e.g. active">
+        <div class="combo">
+          <select id="newStatusSelect">
+            <option value="">— pick —</option>
+            <option value="completed">completed</option>
+            <option value="ongoing">ongoing</option>
+            <option value="__custom__">Other…</option>
+          </select>
+          <input type="text" class="free-text hidden" id="newStatusFree" placeholder="custom status">
+        </div>
       </div>
-      <div class="form-group" style="flex:2 0 160px;">
+
+      <!-- GENRE: combo -->
+      <div class="form-group" style="flex:2 0 180px;">
         <label>Genre</label>
-        <input type="text" id="newGenre" placeholder="e.g. Action, Drama">
+        <div class="combo">
+          <select id="newGenreSelect">
+            <option value="">— pick —</option>
+            <option value="adventure">adventure</option>
+            <option value="comedy">comedy</option>
+            <option value="r18">r18</option>
+            <option value="horror">horror</option>
+            <option value="__custom__">Other…</option>
+          </select>
+          <input type="text" class="free-text hidden" id="newGenreFree" placeholder="custom genre (comma-separated ok)">
+        </div>
       </div>
-      <div class="form-group" style="flex:1 0 100px;">
+
+      <!-- COUNTRY: combo -->
+      <div class="form-group" style="flex:1 0 130px;">
         <label>Country</label>
-        <input type="text" id="newCountry" placeholder="Country">
+        <div class="combo">
+          <select id="newCountrySelect">
+            <option value="">— pick —</option>
+            <option value="Japanese">Japanese</option>
+            <option value="Korean">Korean</option>
+            <option value="Chinese">Chinese</option>
+            <option value="Others">Others</option>
+            <option value="__custom__">Other…</option>
+          </select>
+          <input type="text" class="free-text hidden" id="newCountryFree" placeholder="custom country">
+        </div>
       </div>
+
       <div class="form-group" style="flex:3 0 220px;">
         <label>Description</label>
         <textarea id="newDescription" placeholder="Short description"></textarea>
@@ -256,6 +306,13 @@
 (function () {
   const WEBP_QUALITY = 0.75;
   const ZIP_NAME = 'mangalist.zip';
+
+  // Preset option lists
+  const PRESETS = {
+    status:  ['completed', 'ongoing'],
+    genre:   ['adventure', 'comedy', 'r18', 'horror'],
+    country: ['Japanese', 'Korean', 'Chinese', 'Others'],
+  };
 
   let mediaItems = [];
   let sortState = { key: null, ascending: true };
@@ -282,10 +339,14 @@
   const newTitle = document.getElementById('newTitle');
   const newAltTitle = document.getElementById('newAltTitle');
   const newChapter = document.getElementById('newChapter');
-  const newStatus = document.getElementById('newStatus');
-  const newGenre = document.getElementById('newGenre');
-  const newCountry = document.getElementById('newCountry');
   const newDescription = document.getElementById('newDescription');
+
+  const newStatusSelect = document.getElementById('newStatusSelect');
+  const newStatusFree = document.getElementById('newStatusFree');
+  const newGenreSelect = document.getElementById('newGenreSelect');
+  const newGenreFree = document.getElementById('newGenreFree');
+  const newCountrySelect = document.getElementById('newCountrySelect');
+  const newCountryFree = document.getElementById('newCountryFree');
 
   // ---------- HELPERS ----------
   function generateId() {
@@ -316,6 +377,35 @@
 
   function escapeAttr(text) {
     return escapeHtml(text).replace(/'/g, '&#39;');
+  }
+
+  // Combo helper: show/hide free text when "Other…" is selected
+  function wireCombo(selectEl, freeEl) {
+    selectEl.addEventListener('change', () => {
+      if (selectEl.value === '__custom__') {
+        freeEl.classList.remove('hidden');
+        freeEl.focus();
+      } else {
+        freeEl.classList.add('hidden');
+        freeEl.value = '';
+      }
+    });
+  }
+  wireCombo(newStatusSelect, newStatusFree);
+  wireCombo(newGenreSelect, newGenreFree);
+  wireCombo(newCountrySelect, newCountryFree);
+
+  // Resolve combo value: if preset picked -> its value; if Other -> free text; if blank -> ''
+  function resolveCombo(selectEl, freeEl) {
+    if (selectEl.value === '__custom__') return freeEl.value.trim();
+    return selectEl.value.trim();
+  }
+
+  // Reset combo state
+  function resetCombo(selectEl, freeEl) {
+    selectEl.value = '';
+    freeEl.value = '';
+    freeEl.classList.add('hidden');
   }
 
   // ---------- IMAGE → WEBP ----------
@@ -349,7 +439,7 @@
     return { webpBlob, fileName: baseName + '.webp' };
   }
 
-  // ---------- SEARCH + SORT PIPELINE ----------
+  // ---------- SEARCH + SORT ----------
   const SEARCH_FIELDS = ['title', 'altTitle', 'chapter', 'status', 'genre', 'description', 'country'];
 
   function matchesSearch(item) {
@@ -377,6 +467,25 @@
       });
     }
     return list;
+  }
+
+  // Build a dropdown overlay for a preset cell
+  function presetCellHtml(item, field) {
+    const value = item[field] || '';
+    const options = PRESETS[field] || [];
+    // If current value is custom (not in presets and non-empty), include it as a selected custom option
+    const isCustom = value && !options.includes(value);
+    let opts = '<option value="">—</option>';
+    for (const o of options) {
+      opts += `<option value="${escapeAttr(o)}"${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`;
+    }
+    if (isCustom) opts += `<option value="${escapeAttr(value)}" selected>${escapeHtml(value)} (custom)</option>`;
+    opts += '<option value="__custom__">Other…</option>';
+
+    return `<div class="preset-cell">
+      <span class="editable" data-field="${field}" data-value="${escapeAttr(value)}">${escapeHtml(value) || '<span style="color:#94a3b8;">—</span>'}</span>
+      <select data-field="${field}" title="Pick preset or Other…">${opts}</select>
+    </div>`;
   }
 
   // ---------- RENDER ----------
@@ -418,10 +527,10 @@
         <td><span class="editable" contenteditable="true" data-field="title">${escapeHtml(item.title || '')}</span></td>
         <td><span class="editable" contenteditable="true" data-field="altTitle">${escapeHtml(item.altTitle || '')}</span></td>
         <td><span class="editable" contenteditable="true" data-field="chapter">${escapeHtml(item.chapter || '')}</span></td>
-        <td><span class="editable" contenteditable="true" data-field="status">${escapeHtml(item.status || '')}</span></td>
-        <td><span class="editable" contenteditable="true" data-field="genre">${escapeHtml(item.genre || '')}</span></td>
+        <td>${presetCellHtml(item, 'status')}</td>
+        <td>${presetCellHtml(item, 'genre')}</td>
         <td><span class="editable" contenteditable="true" data-field="description">${escapeHtml(item.description || '')}</span></td>
-        <td><span class="editable" contenteditable="true" data-field="country">${escapeHtml(item.country || '')}</span></td>
+        <td>${presetCellHtml(item, 'country')}</td>
         <td><button class="delete-btn" data-action="delete" data-id="${item.id}" title="Delete">✕</button></td>
       </tr>`;
     });
@@ -441,10 +550,10 @@
     newTitle.value = '';
     newAltTitle.value = '';
     newChapter.value = '';
-    newStatus.value = '';
-    newGenre.value = '';
-    newCountry.value = '';
     newDescription.value = '';
+    resetCombo(newStatusSelect, newStatusFree);
+    resetCombo(newGenreSelect, newGenreFree);
+    resetCombo(newCountrySelect, newCountryFree);
     newMediaFileInput.value = '';
     mediaFileDisplay.textContent = '📷 Choose image';
   }
@@ -463,10 +572,12 @@
     renderTable();
   });
 
-  // ---------- INLINE EDIT ----------
+  // ---------- INLINE EDIT (for contenteditable fields) ----------
   tableBody.addEventListener('blur', (e) => {
     const el = e.target;
     if (!el.classList || !el.classList.contains('editable')) return;
+    // Skip preset cells — handled via select change
+    if (el.closest('.preset-cell')) return;
     const tr = el.closest('tr');
     if (!tr) return;
     const id = tr.dataset.id;
@@ -476,7 +587,6 @@
     const newVal = el.textContent.trim();
     if (item[field] !== newVal) {
       item[field] = newVal;
-      // Re-render if sorted by this field or if search is active (match may change)
       if (sortState.key === field || searchQuery) renderTable();
     }
   }, true);
@@ -489,6 +599,38 @@
         e.preventDefault();
         e.target.blur();
       }
+    }
+  });
+
+  // ---------- PRESET SELECT CHANGE ----------
+  tableBody.addEventListener('change', (e) => {
+    const sel = e.target;
+    if (sel.tagName !== 'SELECT' || !sel.dataset.field) return;
+    const cell = sel.closest('.preset-cell');
+    const tr = sel.closest('tr');
+    if (!tr || !cell) return;
+    const item = mediaItems.find(i => i.id === tr.dataset.id);
+    if (!item) return;
+    const field = sel.dataset.field;
+
+    if (sel.value === '__custom__') {
+      // Prompt for custom value
+      const current = item[field] || '';
+      const input = prompt(`Custom ${field}:`, current);
+      if (input === null) {
+        // Cancelled — revert select to current value
+        renderTable();
+        return;
+      }
+      item[field] = input.trim();
+    } else {
+      item[field] = sel.value;
+    }
+    if (sortState.key === field || searchQuery) renderTable();
+    else {
+      // Update the visible text in the cell without full re-render
+      const span = cell.querySelector('.editable');
+      if (span) span.textContent = item[field] || '—';
     }
   });
 
@@ -554,166 +696,4 @@
   });
 
   // ---------- ADD ITEM ----------
-  async function addItemFromForm() {
-    const title = newTitle.value.trim();
-    if (!title) { showToast('Title is required'); return; }
-
-    const file = newMediaFileInput.files[0];
-    let mediaFileName = null, mediaDataUrl = null, mediaFile = null;
-
-    if (file) {
-      try {
-        const { webpBlob, fileName } = await processImageFile(file);
-        mediaFileName = fileName;
-        mediaDataUrl = URL.createObjectURL(webpBlob);
-        blobUrls.add(mediaDataUrl);
-        mediaFile = new File([webpBlob], fileName, { type: 'image/webp' });
-        showToast('Image converted to WebP');
-      } catch (err) {
-        console.error(err);
-        showToast('Image conversion failed: ' + err.message);
-        return;
-      }
-    }
-
-    mediaItems.push({
-      id: generateId(),
-      title,
-      altTitle: newAltTitle.value.trim(),
-      chapter: newChapter.value.trim(),
-      status: newStatus.value.trim(),
-      genre: newGenre.value.trim(),
-      description: newDescription.value.trim(),
-      country: newCountry.value.trim(),
-      mediaFileName,
-      mediaDataUrl,
-      _file: mediaFile,
-    });
-
-    renderTable();
-    resetForm();
-  }
-
-  addNewItemBtn.addEventListener('click', addItemFromForm);
-  topAddNewBtn.addEventListener('click', () => {
-    bottomPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    newTitle.focus();
-  });
-  clearFormBtn.addEventListener('click', resetForm);
-
-  newMediaFileInput.addEventListener('change', () => {
-    mediaFileDisplay.textContent = newMediaFileInput.files.length
-      ? '📎 ' + newMediaFileInput.files[0].name
-      : '📷 Choose image';
-  });
-
-  // ---------- JSZip ----------
-  function ensureJSZipLoaded() {
-    return new Promise((resolve, reject) => {
-      if (window.JSZip) { resolve(); return; }
-      const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error('Failed to load JSZip'));
-      document.head.appendChild(s);
-    });
-  }
-
-  // ---------- ZIP UPLOAD ----------
-  zipUploadInput.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.zip')) { showToast('Please choose a ZIP file'); return; }
-
-    try {
-      await ensureJSZipLoaded();
-      const zip = await JSZip.loadAsync(file);
-
-      let jsonEntry = null;
-      for (const [name, entry] of Object.entries(zip.files)) {
-        if (!entry.dir && name.toLowerCase().endsWith('.json')) { jsonEntry = entry; break; }
-      }
-      if (!jsonEntry) { showToast('No JSON file found in ZIP'); return; }
-
-      const jsonText = await jsonEntry.async('string');
-      let data;
-      try { data = JSON.parse(jsonText); }
-      catch { showToast('Invalid JSON'); return; }
-
-      let arr = null;
-      if (Array.isArray(data)) arr = data;
-      else if (data && Array.isArray(data.items)) arr = data.items;
-      else { showToast('JSON must be an array or { items: [...] }'); return; }
-
-      revokeAllBlobUrls();
-      mediaItems = [];
-
-      for (const entry of arr) {
-        const item = {
-          id: generateId(),
-          title: entry.title || '',
-          altTitle: entry.altTitle || entry.alt_title || '',
-          chapter: entry.chapter || entry.chapterNo || '',
-          status: entry.status || '',
-          genre: entry.genre || '',
-          description: entry.description || '',
-          country: entry.country || '',
-          mediaFileName: entry.mediaFileName || entry.media || null,
-          mediaDataUrl: null,
-          _file: null,
-        };
-
-        if (item.mediaFileName) {
-          let mediaPath = item.mediaFileName.replace(/^\.?\//, '');
-          let mediaEntry = null;
-          for (const [zp, ze] of Object.entries(zip.files)) {
-            if (ze.dir) continue;
-            const norm = zp.replace(/^\.?\//, '');
-            if (norm === mediaPath || norm.endsWith('/' + mediaPath.split('/').pop())) {
-              mediaEntry = ze; break;
-            }
-          }
-          if (mediaEntry) {
-            const rawBlob = await mediaEntry.async('blob');
-            try {
-              const { webpBlob, fileName } = await processImageFile(
-                new File([rawBlob], item.mediaFileName.split('/').pop() || 'image')
-              );
-              item.mediaFileName = fileName;
-              item.mediaDataUrl = URL.createObjectURL(webpBlob);
-              blobUrls.add(item.mediaDataUrl);
-              item._file = new File([webpBlob], fileName, { type: 'image/webp' });
-            } catch (err) {
-              console.warn('Could not re-encode', item.mediaFileName, err);
-              const url = URL.createObjectURL(rawBlob);
-              blobUrls.add(url);
-              item.mediaDataUrl = url;
-              item._file = new File([rawBlob], item.mediaFileName.split('/').pop(), { type: rawBlob.type });
-            }
-          }
-        }
-        mediaItems.push(item);
-      }
-
-      sortState = { key: null, ascending: true };
-      updateSortIndicators();
-      renderTable();
-      showToast(`Loaded ${mediaItems.length} items (images → WebP 75%)`);
-    } catch (err) {
-      console.error(err);
-      showToast('ZIP error: ' + err.message);
-    } finally {
-      zipUploadInput.value = '';
-    }
-  });
-
-  // ---------- ZIP DOWNLOAD ----------
-  downloadZipBtn.addEventListener('click', async () => {
-    if (mediaItems.length === 0) { showToast('Nothing to export'); return; }
-    await ensureJSZipLoaded();
-
-    const zip = new JSZip();
-    const jsonItems = mediaItems.map(item => ({
-      title: item.title,
-      altTitle: item.altTitle,
-      chapter:
+  async
