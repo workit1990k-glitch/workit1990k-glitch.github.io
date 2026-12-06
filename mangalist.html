@@ -11,7 +11,7 @@
     display: flex; flex-direction: column; align-items: center; padding: 24px 16px;
   }
   .app-container {
-    max-width: 1500px; width: 100%; background: white; border-radius: 24px;
+    max-width: 1600px; width: 100%; background: white; border-radius: 24px;
     box-shadow: 0 12px 30px rgba(0,0,0,.08); padding: 24px 28px 32px;
   }
   h1 {
@@ -20,7 +20,7 @@
   }
   .toolbar {
     display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
-    justify-content: space-between; margin-bottom: 24px;
+    justify-content: space-between; margin-bottom: 16px;
   }
   .button-group { display: flex; flex-wrap: wrap; gap: 10px; }
   .btn {
@@ -32,18 +32,38 @@
   .btn:hover { background: #f8fafc; border-color: #94a3b8; }
   .btn-primary { background: #1e293b; border-color: #1e293b; color: white; }
   .btn-primary:hover { background: #0f172a; border-color: #0f172a; }
-  .btn-sm { padding: 6px 14px; font-size: .85rem; }
   .file-input-label { position: relative; overflow: hidden; display: inline-block; }
   .file-input-label input[type="file"] {
     position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
   }
+
+  /* Search bar */
+  .search-bar {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+    background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 40px;
+    padding: 6px 16px; transition: .15s;
+  }
+  .search-bar:focus-within { border-color: #1e293b; background: white; box-shadow: 0 0 0 3px rgba(30,41,59,.08); }
+  .search-bar .icon { font-size: 1rem; color: #64748b; }
+  .search-bar input {
+    flex: 1; border: none; background: transparent; outline: none;
+    font-size: .95rem; padding: 8px 0; font-family: inherit; color: #1e293b;
+  }
+  .search-bar .clear-search {
+    border: none; background: #e2e8f0; color: #475569; border-radius: 50%;
+    width: 24px; height: 24px; cursor: pointer; font-size: .8rem;
+    display: none; align-items: center; justify-content: center;
+  }
+  .search-bar.has-value .clear-search { display: flex; }
+  .search-bar .clear-search:hover { background: #cbd5e1; }
+
   .table-wrapper {
     overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 16px;
-    background: white; margin-top: 8px;
+    background: white;
   }
-  table { width: 100%; border-collapse: collapse; min-width: 1100px; table-layout: fixed; }
+  table { width: 100%; border-collapse: collapse; min-width: 1400px; table-layout: fixed; }
   th {
-    background: #f1f5f9; color: #1e293b; font-weight: 600; font-size: .9rem;
+    background: #f1f5f9; color: #1e293b; font-weight: 600; font-size: .88rem;
     padding: 12px; text-align: left; border-bottom: 2px solid #cbd5e1;
     cursor: pointer; user-select: none; white-space: nowrap; position: relative;
   }
@@ -52,12 +72,14 @@
   td { padding: 8px; border-bottom: 1px solid #e9eef3; vertical-align: middle; background: white; }
   tr:last-child td { border-bottom: none; }
   th:nth-child(1), td:nth-child(1) { width: 130px; }
-  th:nth-child(2), td:nth-child(2) { width: 150px; }
-  th:nth-child(3), td:nth-child(3) { width: 150px; }
+  th:nth-child(2), td:nth-child(2) { width: 140px; }
+  th:nth-child(3), td:nth-child(3) { width: 130px; }
   th:nth-child(4), td:nth-child(4) { width: 110px; }
-  th:nth-child(5), td:nth-child(5) { width: 200px; }
-  th:nth-child(6), td:nth-child(6) { width: 110px; }
-  th:nth-child(7), td:nth-child(7) { width: 60px; }
+  th:nth-child(5), td:nth-child(5) { width: 110px; }
+  th:nth-child(6), td:nth-child(6) { width: 120px; }
+  th:nth-child(7), td:nth-child(7) { width: 200px; }
+  th:nth-child(8), td:nth-child(8) { width: 110px; }
+  th:nth-child(9), td:nth-child(9) { width: 50px; }
 
   .media-preview {
     width: 100px; height: 150px; background: #f1f5f9; border-radius: 12px;
@@ -68,7 +90,8 @@
   .media-preview .no-image { font-size: .75rem; color: #94a3b8; text-align: center; padding: 4px; }
   .media-preview .replace-btn {
     position: absolute; bottom: 4px; right: 4px; background: rgba(30,41,59,.85); color: white;
-    border: none; border-radius: 20px; font-size: .65rem; padding: 3px 8px; cursor: pointer; opacity: 0; transition: opacity .15s;
+    border: none; border-radius: 20px; font-size: .65rem; padding: 3px 8px; cursor: pointer;
+    opacity: 0; transition: opacity .15s;
   }
   .media-preview:hover .replace-btn { opacity: 1; }
 
@@ -79,11 +102,6 @@
   }
   .editable:hover { background: #f8fafc; }
   .editable:focus { background: #f1f5f9; box-shadow: 0 0 0 2px #1e293b inset; }
-
-  .status-badge {
-    display: inline-block; padding: 4px 10px; border-radius: 30px;
-    font-size: .8rem; font-weight: 500; background: #e2e8f0; color: #1e293b;
-  }
 
   .delete-btn {
     background: transparent; border: 1.5px solid #fecaca; color: #b91c1c;
@@ -103,9 +121,9 @@
   }
   .bottom-panel h3 { font-size: 1.2rem; font-weight: 500; margin: 0 0 16px 0; color: #0f172a; }
   .form-row { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: flex-end; }
-  .form-group { display: flex; flex-direction: column; gap: 6px; min-width: 150px; flex: 1 0 150px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; min-width: 140px; flex: 1 0 140px; }
   .form-group label {
-    font-size: .8rem; font-weight: 500; color: #334155;
+    font-size: .78rem; font-weight: 500; color: #334155;
     text-transform: uppercase; letter-spacing: .3px;
   }
   .form-group input, .form-group textarea {
@@ -144,6 +162,7 @@
   <h1>
     📚 MangaList
     <span class="badge" id="itemCountBadge">0 items</span>
+    <span class="badge" id="filterCountBadge" style="display:none;background:#dbeafe;color:#1e40af;">0 shown</span>
   </h1>
 
   <div class="toolbar">
@@ -155,7 +174,14 @@
       <button class="btn btn-outline" id="downloadZipBtn">⬇️ Download mangaList.zip</button>
       <button class="btn btn-outline" id="topAddNewBtn">✚ Add new item</button>
     </div>
-    <div class="hint">All uploads auto-convert to WebP (75% quality) · click any cell to edit</div>
+    <div class="hint">Auto WebP (75%) · click any cell to edit · click headers to sort</div>
+  </div>
+
+  <!-- Search bar -->
+  <div class="search-bar" id="searchBar">
+    <span class="icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="Search title, alt title, chapter, status, description, country, genre…" autocomplete="off">
+    <button class="clear-search" id="clearSearchBtn" title="Clear search">✕</button>
   </div>
 
   <div class="table-wrapper" id="tableWrapper">
@@ -164,8 +190,10 @@
         <tr>
           <th data-sort-key="media">Media <span class="sort-indicator">↕</span></th>
           <th data-sort-key="title">Title <span class="sort-indicator">↕</span></th>
-          <th data-sort-key="altTitleChapter">Alt Title / Chapter <span class="sort-indicator">↕</span></th>
+          <th data-sort-key="altTitle">Alt Title <span class="sort-indicator">↕</span></th>
+          <th data-sort-key="chapter">Chapter <span class="sort-indicator">↕</span></th>
           <th data-sort-key="status">Status <span class="sort-indicator">↕</span></th>
+          <th data-sort-key="genre">Genre <span class="sort-indicator">↕</span></th>
           <th data-sort-key="description">Description <span class="sort-indicator">↕</span></th>
           <th data-sort-key="country">Country <span class="sort-indicator">↕</span></th>
           <th></th>
@@ -181,27 +209,35 @@
   <div class="bottom-panel" id="bottomPanel">
     <h3>➕ Add new item</h3>
     <div class="form-row">
-      <div class="form-group" style="flex:2 0 200px;">
+      <div class="form-group" style="flex:2 0 180px;">
         <label>Title</label>
         <input type="text" id="newTitle" placeholder="Title">
       </div>
-      <div class="form-group" style="flex:2 0 200px;">
-        <label>Alt title / Chapter</label>
-        <input type="text" id="newAltTitleChapter" placeholder="Alt title or chapter">
+      <div class="form-group" style="flex:2 0 180px;">
+        <label>Alt Title</label>
+        <input type="text" id="newAltTitle" placeholder="Alternative title">
       </div>
-      <div class="form-group" style="flex:1 0 120px;">
+      <div class="form-group" style="flex:1 0 110px;">
+        <label>Chapter</label>
+        <input type="text" id="newChapter" placeholder="e.g. 12">
+      </div>
+      <div class="form-group" style="flex:1 0 110px;">
         <label>Status</label>
         <input type="text" id="newStatus" placeholder="e.g. active">
+      </div>
+      <div class="form-group" style="flex:2 0 160px;">
+        <label>Genre</label>
+        <input type="text" id="newGenre" placeholder="e.g. Action, Drama">
       </div>
       <div class="form-group" style="flex:1 0 100px;">
         <label>Country</label>
         <input type="text" id="newCountry" placeholder="Country">
       </div>
-      <div class="form-group" style="flex:3 0 250px;">
+      <div class="form-group" style="flex:3 0 220px;">
         <label>Description</label>
         <textarea id="newDescription" placeholder="Short description"></textarea>
       </div>
-      <div class="form-group" style="flex:1 0 180px;">
+      <div class="form-group" style="flex:1 0 160px;">
         <label>Media file (image)</label>
         <div class="file-upload-wrapper">
           <div class="file-upload-display" id="mediaFileDisplay">📷 Choose image</div>
@@ -218,19 +254,19 @@
 
 <script>
 (function () {
-  // ---------- CONSTANTS ----------
   const WEBP_QUALITY = 0.75;
   const ZIP_NAME = 'mangalist.zip';
 
-  // ---------- STATE ----------
   let mediaItems = [];
   let sortState = { key: null, ascending: true };
+  let searchQuery = '';
   const blobUrls = new Set();
 
-  // ---------- DOM ----------
+  // DOM
   const tableBody = document.getElementById('tableBody');
   const emptyTableMessage = document.getElementById('emptyTableMessage');
   const itemCountBadge = document.getElementById('itemCountBadge');
+  const filterCountBadge = document.getElementById('filterCountBadge');
   const zipUploadInput = document.getElementById('zipUploadInput');
   const downloadZipBtn = document.getElementById('downloadZipBtn');
   const topAddNewBtn = document.getElementById('topAddNewBtn');
@@ -239,10 +275,15 @@
   const newMediaFileInput = document.getElementById('newMediaFile');
   const mediaFileDisplay = document.getElementById('mediaFileDisplay');
   const bottomPanel = document.getElementById('bottomPanel');
+  const searchBar = document.getElementById('searchBar');
+  const searchInput = document.getElementById('searchInput');
+  const clearSearchBtn = document.getElementById('clearSearchBtn');
 
   const newTitle = document.getElementById('newTitle');
-  const newAltTitleChapter = document.getElementById('newAltTitleChapter');
+  const newAltTitle = document.getElementById('newAltTitle');
+  const newChapter = document.getElementById('newChapter');
   const newStatus = document.getElementById('newStatus');
+  const newGenre = document.getElementById('newGenre');
   const newCountry = document.getElementById('newCountry');
   const newDescription = document.getElementById('newDescription');
 
@@ -278,14 +319,9 @@
   }
 
   // ---------- IMAGE → WEBP ----------
-  // Resizes (max 200x300 for preview, but stores a larger copy up to 800px wide
-  // so export quality is decent) and converts to WebP @75%.
   function convertToWebp(file, maxWidth = 800, maxHeight = 1200) {
     return new Promise((resolve, reject) => {
-      if (!file.type.startsWith('image/')) {
-        reject(new Error('Not an image'));
-        return;
-      }
+      if (!file.type.startsWith('image/')) { reject(new Error('Not an image')); return; }
       const img = new Image();
       const objUrl = URL.createObjectURL(file);
       img.onload = () => {
@@ -294,13 +330,9 @@
         const ratio = Math.min(1, maxWidth / width, maxHeight / height);
         const w = Math.round(width * ratio);
         const h = Math.round(height * ratio);
-
         const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
         canvas.toBlob(blob => {
           if (!blob) { reject(new Error('WebP conversion failed')); return; }
           resolve(blob);
@@ -311,46 +343,66 @@
     });
   }
 
-  // Returns { webpBlob, fileName } — fileName has .webp extension
   async function processImageFile(file) {
     const webpBlob = await convertToWebp(file);
     const baseName = (file.name || 'image').replace(/\.[^.]+$/, '');
     return { webpBlob, fileName: baseName + '.webp' };
   }
 
-  // ---------- SORTED VIEW ----------
-  function getSortedItems() {
-    if (!sortState.key) return [...mediaItems];
-    const { key, ascending } = sortState;
-    return [...mediaItems].sort((a, b) => {
-      let va, vb;
-      if (key === 'media') {
-        va = (a.mediaFileName || '').toLowerCase();
-        vb = (b.mediaFileName || '').toLowerCase();
-      } else {
-        va = (a[key] || '').toString().toLowerCase();
-        vb = (b[key] || '').toString().toLowerCase();
-      }
-      if (va < vb) return ascending ? -1 : 1;
-      if (va > vb) return ascending ? 1 : -1;
-      return 0;
-    });
+  // ---------- SEARCH + SORT PIPELINE ----------
+  const SEARCH_FIELDS = ['title', 'altTitle', 'chapter', 'status', 'genre', 'description', 'country'];
+
+  function matchesSearch(item) {
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    return SEARCH_FIELDS.some(f => (item[f] || '').toString().toLowerCase().includes(q));
+  }
+
+  function getVisibleItems() {
+    let list = mediaItems.filter(matchesSearch);
+    if (sortState.key) {
+      const { key, ascending } = sortState;
+      list = [...list].sort((a, b) => {
+        let va, vb;
+        if (key === 'media') {
+          va = (a.mediaFileName || '').toLowerCase();
+          vb = (b.mediaFileName || '').toLowerCase();
+        } else {
+          va = (a[key] || '').toString().toLowerCase();
+          vb = (b[key] || '').toString().toLowerCase();
+        }
+        if (va < vb) return ascending ? -1 : 1;
+        if (va > vb) return ascending ? 1 : -1;
+        return 0;
+      });
+    }
+    return list;
   }
 
   // ---------- RENDER ----------
   function renderTable() {
-    const sorted = getSortedItems();
-    if (sorted.length === 0) {
+    const visible = getVisibleItems();
+
+    itemCountBadge.textContent = mediaItems.length + (mediaItems.length === 1 ? ' item' : ' items');
+    if (searchQuery && mediaItems.length > 0) {
+      filterCountBadge.style.display = 'inline-block';
+      filterCountBadge.textContent = visible.length + ' shown';
+    } else {
+      filterCountBadge.style.display = 'none';
+    }
+
+    if (visible.length === 0) {
       tableBody.innerHTML = '';
       emptyTableMessage.style.display = 'block';
-      itemCountBadge.textContent = '0 items';
+      emptyTableMessage.textContent = mediaItems.length === 0
+        ? 'No media items yet. Upload a ZIP or add new items below.'
+        : 'No items match your search.';
       return;
     }
     emptyTableMessage.style.display = 'none';
-    itemCountBadge.textContent = sorted.length + (sorted.length === 1 ? ' item' : ' items');
 
     let html = '';
-    sorted.forEach(item => {
+    visible.forEach(item => {
       const mediaHtml = item.mediaDataUrl
         ? `<div class="media-preview">
              <img src="${escapeAttr(item.mediaDataUrl)}" alt="media preview">
@@ -364,8 +416,10 @@
       html += `<tr data-id="${item.id}">
         <td>${mediaHtml}</td>
         <td><span class="editable" contenteditable="true" data-field="title">${escapeHtml(item.title || '')}</span></td>
-        <td><span class="editable" contenteditable="true" data-field="altTitleChapter">${escapeHtml(item.altTitleChapter || '')}</span></td>
+        <td><span class="editable" contenteditable="true" data-field="altTitle">${escapeHtml(item.altTitle || '')}</span></td>
+        <td><span class="editable" contenteditable="true" data-field="chapter">${escapeHtml(item.chapter || '')}</span></td>
         <td><span class="editable" contenteditable="true" data-field="status">${escapeHtml(item.status || '')}</span></td>
+        <td><span class="editable" contenteditable="true" data-field="genre">${escapeHtml(item.genre || '')}</span></td>
         <td><span class="editable" contenteditable="true" data-field="description">${escapeHtml(item.description || '')}</span></td>
         <td><span class="editable" contenteditable="true" data-field="country">${escapeHtml(item.country || '')}</span></td>
         <td><button class="delete-btn" data-action="delete" data-id="${item.id}" title="Delete">✕</button></td>
@@ -385,15 +439,31 @@
 
   function resetForm() {
     newTitle.value = '';
-    newAltTitleChapter.value = '';
+    newAltTitle.value = '';
+    newChapter.value = '';
     newStatus.value = '';
+    newGenre.value = '';
     newCountry.value = '';
     newDescription.value = '';
     newMediaFileInput.value = '';
     mediaFileDisplay.textContent = '📷 Choose image';
   }
 
-  // ---------- INLINE EDIT (delegated) ----------
+  // ---------- SEARCH ----------
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value.trim();
+    searchBar.classList.toggle('has-value', searchQuery.length > 0);
+    renderTable();
+  });
+  clearSearchBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    searchQuery = '';
+    searchBar.classList.remove('has-value');
+    searchInput.focus();
+    renderTable();
+  });
+
+  // ---------- INLINE EDIT ----------
   tableBody.addEventListener('blur', (e) => {
     const el = e.target;
     if (!el.classList || !el.classList.contains('editable')) return;
@@ -406,12 +476,11 @@
     const newVal = el.textContent.trim();
     if (item[field] !== newVal) {
       item[field] = newVal;
-      // Re-render to keep sort order correct if sorted by this field
-      if (sortState.key === field) renderTable();
+      // Re-render if sorted by this field or if search is active (match may change)
+      if (sortState.key === field || searchQuery) renderTable();
     }
   }, true);
 
-  // Prevent Enter from inserting newlines in single-line fields (title, status, country, altTitleChapter)
   tableBody.addEventListener('keydown', (e) => {
     if (!e.target.classList || !e.target.classList.contains('editable')) return;
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -423,7 +492,7 @@
     }
   });
 
-  // ---------- DELETE / REPLACE (delegated) ----------
+  // ---------- DELETE / REPLACE ----------
   tableBody.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
@@ -453,7 +522,6 @@
         if (!file) return;
         try {
           const { webpBlob, fileName } = await processImageFile(file);
-          // Revoke old blob URL
           if (item.mediaDataUrl && blobUrls.has(item.mediaDataUrl)) {
             URL.revokeObjectURL(item.mediaDataUrl);
             blobUrls.delete(item.mediaDataUrl);
@@ -491,9 +559,7 @@
     if (!title) { showToast('Title is required'); return; }
 
     const file = newMediaFileInput.files[0];
-    let mediaFileName = null;
-    let mediaDataUrl = null;
-    let mediaFile = null;
+    let mediaFileName = null, mediaDataUrl = null, mediaFile = null;
 
     if (file) {
       try {
@@ -513,8 +579,10 @@
     mediaItems.push({
       id: generateId(),
       title,
-      altTitleChapter: newAltTitleChapter.value.trim(),
+      altTitle: newAltTitle.value.trim(),
+      chapter: newChapter.value.trim(),
       status: newStatus.value.trim(),
+      genre: newGenre.value.trim(),
       description: newDescription.value.trim(),
       country: newCountry.value.trim(),
       mediaFileName,
@@ -539,7 +607,7 @@
       : '📷 Choose image';
   });
 
-  // ---------- JSZip loader ----------
+  // ---------- JSZip ----------
   function ensureJSZipLoaded() {
     return new Promise((resolve, reject) => {
       if (window.JSZip) { resolve(); return; }
@@ -561,7 +629,6 @@
       await ensureJSZipLoaded();
       const zip = await JSZip.loadAsync(file);
 
-      // Find JSON
       let jsonEntry = null;
       for (const [name, entry] of Object.entries(zip.files)) {
         if (!entry.dir && name.toLowerCase().endsWith('.json')) { jsonEntry = entry; break; }
@@ -578,7 +645,6 @@
       else if (data && Array.isArray(data.items)) arr = data.items;
       else { showToast('JSON must be an array or { items: [...] }'); return; }
 
-      // Clean old state
       revokeAllBlobUrls();
       mediaItems = [];
 
@@ -586,8 +652,10 @@
         const item = {
           id: generateId(),
           title: entry.title || '',
-          altTitleChapter: entry.altTitleChapter || entry.alt_title_chapter || '',
+          altTitle: entry.altTitle || entry.alt_title || '',
+          chapter: entry.chapter || entry.chapterNo || '',
           status: entry.status || '',
+          genre: entry.genre || '',
           description: entry.description || '',
           country: entry.country || '',
           mediaFileName: entry.mediaFileName || entry.media || null,
@@ -596,7 +664,6 @@
         };
 
         if (item.mediaFileName) {
-          // Find matching media in zip
           let mediaPath = item.mediaFileName.replace(/^\.?\//, '');
           let mediaEntry = null;
           for (const [zp, ze] of Object.entries(zip.files)) {
@@ -609,7 +676,6 @@
           if (mediaEntry) {
             const rawBlob = await mediaEntry.async('blob');
             try {
-              // Re-encode to WebP (also normalizes format / quality)
               const { webpBlob, fileName } = await processImageFile(
                 new File([rawBlob], item.mediaFileName.split('/').pop() || 'image')
               );
@@ -619,7 +685,6 @@
               item._file = new File([webpBlob], fileName, { type: 'image/webp' });
             } catch (err) {
               console.warn('Could not re-encode', item.mediaFileName, err);
-              // Fallback: keep original blob
               const url = URL.createObjectURL(rawBlob);
               blobUrls.add(url);
               item.mediaDataUrl = url;
@@ -650,56 +715,5 @@
     const zip = new JSZip();
     const jsonItems = mediaItems.map(item => ({
       title: item.title,
-      altTitleChapter: item.altTitleChapter,
-      status: item.status,
-      description: item.description,
-      country: item.country,
-      mediaFileName: item.mediaFileName || null,
-    }));
-    zip.file('data.json', JSON.stringify(jsonItems, null, 2));
-
-    // Add media — everything is already WebP in item._file
-    const usedNames = new Set();
-    for (const item of mediaItems) {
-      if (!item.mediaFileName) continue;
-      // Avoid duplicate names in zip
-      let name = item.mediaFileName;
-      let i = 1;
-      while (usedNames.has(name)) {
-        const dot = item.mediaFileName.lastIndexOf('.');
-        name = dot > 0
-          ? item.mediaFileName.slice(0, dot) + '_' + i + item.mediaFileName.slice(dot)
-          : item.mediaFileName + '_' + i;
-        i++;
-      }
-      usedNames.add(name);
-
-      if (item._file) {
-        zip.file(name, item._file);
-      } else if (item.mediaDataUrl) {
-        try {
-          const blob = await (await fetch(item.mediaDataUrl)).blob();
-          zip.file(name, blob);
-        } catch (e) { console.warn('Could not fetch blob', e); }
-      }
-    }
-
-    const blob = await zip.generateAsync({ type: 'blob' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = ZIP_NAME;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    showToast('Downloaded ' + ZIP_NAME);
-  });
-
-  // ---------- INIT ----------
-  renderTable();
-  updateSortIndicators();
-
-  window.addEventListener('beforeunload', revokeAllBlobUrls);
-})();
-</script>
-</body>
-</html>
+      altTitle: item.altTitle,
+      chapter:
