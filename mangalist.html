@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Media ZIP Manager · Excel-like table</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #f3f5f7;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px;
+        }
+
+        .app-container {
+            max-width: 1400px;
+            width: 100%;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+            padding: 24px 28px 32px;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 500;
+            color: #1e293b;
+            margin: 0 0 16px 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .btn {
+            background: white;
+            border: 1.5px solid #cbd5e1;
+            padding: 10px 18px;
+            border-radius: 40px;
+            font-weight: 500;
+            font-size: 0.95rem;
+            color: #1e293b;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+
+        .btn-primary {
+            background: #1e293b;
+            border-color: #1e293b;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0f172a;
+            border-color: #0f172a;
+        }
+
+        .btn-outline {
+            background: white;
+        }
+
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 0.85rem;
+        }
+
+        .file-input-label {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input-label input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Excel-like table */
+        .table-wrapper {
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            background: white;
+            margin-top: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1000px;
+            table-layout: fixed;
+        }
+
+        th {
+            background: #f1f5f9;
+            color: #1e293b;
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 12px 12px;
+            text-align: left;
+            border-bottom: 2px solid #cbd5e1;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+            position: relative;
+        }
+
+        th:hover {
+            background: #e2e8f0;
+        }
+
+        th .sort-indicator {
+            margin-left: 6px;
+            font-size: 0.8rem;
+            color: #64748b;
+            display: inline-block;
+            min-width: 16px;
+            text-align: center;
+        }
+
+        td {
+            padding: 12px 12px;
+            border-bottom: 1px solid #e9eef3;
+            vertical-align: middle;
+            background: white;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Column widths */
+        th:nth-child(1), td:nth-child(1) { width: 120px; }  /* media preview */
+        th:nth-child(2), td:nth-child(2) { width: 140px; }  /* title */
+        th:nth-child(3), td:nth-child(3) { width: 140px; }  /* alt title chapter */
+        th:nth-child(4), td:nth-child(4) { width: 100px; }  /* status */
+        th:nth-child(5), td:nth-child(5) { width: 200px; }  /* description */
+        th:nth-child(6), td:nth-child(6) { width: 100px; }  /* country */
+
+        .media-preview {
+            width: 100px;
+            height: 150px;
+            background: #f1f5f9;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #e2e8f0;
+        }
+
+        .media-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .media-preview .no-image {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            text-align: center;
+            padding: 4px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 48px 24px;
+            color: #64748b;
+            background: #fafcff;
+            border-radius: 16px;
+            border: 1px dashed #cbd5e1;
+        }
+
+        .bottom-panel {
+            margin-top: 32px;
+            background: #f8fafc;
+            padding: 20px 24px;
+            border-radius: 20px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .bottom-panel h3 {
+            font-size: 1.2rem;
+            font-weight: 500;
+            margin: 0 0 16px 0;
+            color: #0f172a;
+        }
+
+        .form-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px 20px;
+            align-items: flex-end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 150px;
+            flex: 1 0 150px;
+        }
+
+        .form-group label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #334155;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .form-group input, .form-group textarea {
+            padding: 10px 12px;
+            border: 1.5px solid #d1d9e6;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            background: white;
+            transition: 0.15s;
+            font-family: inherit;
+        }
+
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #1e293b;
+            box-shadow: 0 0 0 3px rgba(30, 41, 59, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 42px;
+        }
+
+        .file-upload-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-upload-wrapper input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .file-upload-display {
+            background: white;
+            border: 1.5px dashed #b9c7da;
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 0.85rem;
+            color: #475569;
+            text-align: center;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-upload-display:hover {
+            background: #f1f5f9;
+        }
+
+        .badge {
+            background: #e9eef3;
+            border-radius: 30px;
+            padding: 2px 10px;
+            font-size: 0.75rem;
+            color: #1e293b;
+        }
+
+        .footer-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .toast-message {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            z-index: 1000;
+            transition: opacity 0.3s;
+            opacity: 1;
+        }
+
+        .toast-message.fade-out {
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <h1>
+        📁 Media ZIP Manager
+        <span class="badge" id="itemCountBadge">0 items</span>
+    </h1>
+
+    <!-- Top toolbar: Upload ZIP, Download ZIP, Add new -->
+    <div class="toolbar">
+        <div class="button-group">
+            <!-- Upload ZIP -->
+            <label class="btn btn-primary file-input-label">
+                ⬆️ Upload ZIP (json + media)
+                <input type="file" id="zipUploadInput" accept=".zip,application/zip">
+            </label>
+
+            <!-- Download ZIP -->
+            <button class="btn btn-outline" id="downloadZipBtn">
+                ⬇️ Download ZIP
+            </button>
+
+            <!-- Button that does same as bottom "Add new item" (opens bottom panel focus) -->
+            <button class="btn btn-outline" id="topAddNewBtn">
+                ✚ Add new item
+            </button>
+        </div>
+    </div>
+
+    <!-- Excel-like table -->
+    <div class="table-wrapper" id="tableWrapper">
+        <table id="mediaTable">
+            <thead>
+                <tr>
+                    <th data-sort-key="media">Media <span class="sort-indicator">↕</span></th>
+                    <th data-sort-key="title">Title <span class="sort-indicator">↕</span></th>
+                    <th data-sort-key="altTitleChapter">Alt Title / Chapter <span class="sort-indicator">↕</span></th>
+                    <th data-sort-key="status">Status <span class="sort-indicator">↕</span></th>
+                    <th data-sort-key="description">Description <span class="sort-indicator">↕</span></th>
+                    <th data-sort-key="country">Country <span class="sort-indicator">↕</span></th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <!-- rows will be injected -->
+            </tbody>
+        </table>
+        <div id="emptyTableMessage" class="empty-message">
+            No media items yet. Upload a ZIP or add new items below.
+        </div>
+    </div>
+
+    <!-- Bottom panel: add new item -->
+    <div class="bottom-panel" id="bottomPanel">
+        <h3>➕ Add new item</h3>
+        <div class="form-row">
+            <div class="form-group" style="flex: 2 0 200px;">
+                <label>Title</label>
+                <input type="text" id="newTitle" placeholder="Title">
+            </div>
+            <div class="form-group" style="flex: 2 0 200px;">
+                <label>Alt title / Chapter</label>
+                <input type="text" id="newAltTitleChapter" placeholder="Alt title or chapter">
+            </div>
+            <div class="form-group" style="flex: 1 0 120px;">
+                <label>Status</label>
+                <input type="text" id="newStatus" placeholder="e.g. active">
+            </div>
+            <div class="form-group" style="flex: 1 0 100px;">
+                <label>Country</label>
+                <input type="text" id="newCountry" placeholder="Country">
+            </div>
+            <div class="form-group" style="flex: 3 0 250px;">
+                <label>Description</label>
+                <textarea id="newDescription" placeholder="Short description"></textarea>
+            </div>
+            <div class="form-group" style="flex: 1 0 180px;">
+                <label>Media file (image)</label>
+                <div class="file-upload-wrapper">
+                    <div class="file-upload-display" id="mediaFileDisplay">📷 Choose image</div>
+                    <input type="file" id="newMediaFile" accept="image/*">
+                </div>
+            </div>
+        </div>
+        <div class="footer-actions">
+            <button class="btn btn-outline" id="clearFormBtn">Clear</button>
+            <button class="btn btn-primary" id="addNewItemBtn">Add item to table</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- DATA ----------
+        // Each item: { id, title, altTitleChapter, status, description, country, mediaFileName, mediaDataUrl (blob url) }
+        let mediaItems = [];
+
+        // Current sort
+        let sortState = { key: null, ascending: true };
+
+        // Track blob URLs for cleanup (to avoid memory leaks)
+        const blobUrls = new Set();
+
+        // DOM elements
+        const tableBody = document.getElementById('tableBody');
+        const emptyTableMessage = document.getElementById('emptyTableMessage');
+        const itemCountBadge = document.getElementById('itemCountBadge');
+        const zipUploadInput = document.getElementById('zipUploadInput');
+        const downloadZipBtn = document.getElementById('downloadZipBtn');
+        const topAddNewBtn = document.getElementById('topAddNewBtn');
+        const addNewItemBtn = document.getElementById('addNewItemBtn');
+        const clearFormBtn = document.getElementById('clearFormBtn');
+        const newMediaFileInput = document.getElementById('newMediaFile');
+        const mediaFileDisplay = document.getElementById('mediaFileDisplay');
+        const bottomPanel = document.getElementById('bottomPanel');
+
+        // Form fields
+        const newTitle = document.getElementById('newTitle');
+        const newAltTitleChapter = document.getElementById('newAltTitleChapter');
+        const newStatus = document.getElementById('newStatus');
+        const newCountry = document.getElementById('newCountry');
+        const newDescription = document.getElementById('newDescription');
+
+        // ---------- HELPERS ----------
+        function generateId() {
+            return Date.now() + '-' + Math.random().toString(36).substring(2, 10);
+        }
+
+        function showToast(msg, duration = 2500) {
+            const toast = document.createElement('div');
+            toast.className = 'toast-message';
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('fade-out');
+                setTimeout(() => toast.remove(), 300);
+            }, duration);
+        }
+
+        // Revoke old blob URLs (cleanup)
+        function revokeAllBlobUrls() {
+            for (let url of blobUrls) {
+                URL.revokeObjectURL(url);
+            }
+            blobUrls.clear();
+        }
+
+        // Get current items sorted (without mutating original)
+        function getSortedItems() {
+            if (!sortState.key) return [...mediaItems];
+            const key = sortState.key;
+            const asc = sortState.ascending;
+            return [...mediaItems].sort((a, b) => {
+                let valA = (a[key] || '').toString().toLowerCase();
+                let valB = (b[key] || '').toString().toLowerCase();
+                if (key === 'media') {
+                    // special: compare by mediaFileName presence
+                    valA = a.mediaFileName ? a.mediaFileName.toLowerCase() : '';
+                    valB = b.mediaFileName ? b.mediaFileName.toLowerCase() : '';
+                }
+                if (valA < valB) return asc ? -1 : 1;
+                if (valA > valB) return asc ? 1 : -1;
+                return 0;
+            });
+        }
+
+        // Render table based on current sort and items
+        function renderTable() {
+            const sorted = getSortedItems();
+            if (sorted.length === 0) {
+                tableBody.innerHTML = '';
+                emptyTableMessage.style.display = 'block';
+                itemCountBadge.textContent = '0 items';
+                return;
+            }
+            emptyTableMessage.style.display = 'none';
+            itemCountBadge.textContent = sorted.length + (sorted.length === 1 ? ' item' : ' items');
+
+            let html = '';
+            sorted.forEach(item => {
+                const mediaHtml = item.mediaDataUrl
+                    ? `<div class="media-preview"><img src="${item.mediaDataUrl}" alt="media preview"></div>`
+                    : `<div class="media-preview"><span class="no-image">no image</span></div>`;
+
+                html += `<tr data-id="${item.id}">
+                    <td>${mediaHtml}</td>
+                    <td>${escapeHtml(item.title || '')}</td>
+                    <td>${escapeHtml(item.altTitleChapter || '')}</td>
+                    <td><span class="status-badge">${escapeHtml(item.status || '—')}</span></td>
+                    <td>${escapeHtml(item.description || '')}</td>
+                    <td>${escapeHtml(item.country || '')}</td>
+                </tr>`;
+            });
+            tableBody.innerHTML = html;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text).replace(/[&<>"]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                if (m === '"') return '&quot;';
+                return m;
+            });
+        }
+
+        // Update sort indicators
+        function updateSortIndicators() {
+            document.querySelectorAll('th').forEach(th => {
+                const indicator = th.querySelector('.sort-indicator');
+                if (!indicator) return;
+                const key = th.dataset.sortKey;
+                if (key === sortState.key) {
+                    indicator.textContent = sortState.ascending ? '↑' : '↓';
+                } else {
+                    indicator.textContent = '↕';
+                }
+            });
+        }
+
+        // Reset form
+        function resetForm() {
+            newTitle.value = '';
+            newAltTitleChapter.value = '';
+            newStatus.value = '';
+            newCountry.value = '';
+            newDescription.value = '';
+            newMediaFileInput.value = '';
+            mediaFileDisplay.textContent = '📷 Choose image';
+        }
+
+        // Add item from form
+        function addItemFromForm() {
+            const title = newTitle.value.trim();
+            if (!title) {
+                showToast('Title is required', 2000);
+                return;
+            }
+
+            const altTitleChapter = newAltTitleChapter.value.trim();
+            const status = newStatus.value.trim();
+            const description = newDescription.value.trim();
+            const country = newCountry.value.trim();
+
+            const file = newMediaFileInput.files[0];
+            const id = generateId();
+
+            const newItem = {
+                id,
+                title,
+                altTitleChapter,
+                status,
+                description,
+                country,
+                mediaFileName: file ? file.name : null,
+                mediaDataUrl: null,
+            };
+
+            if (file) {
+                // Create blob URL for preview
+                const blobUrl = URL.createObjectURL(file);
+                blobUrls.add(blobUrl);
+                newItem.mediaDataUrl = blobUrl;
+                // We also store the original file for ZIP export? We'll handle via blobUrls? Better store file object? 
+                // For simplicity we store the blob URL and the file name. But to reconstruct ZIP we need the actual file data.
+                // We'll store the File object inside the item (non-serializable, but we only use it for export)
+                newItem._file = file;   // non-enumerable? not needed, but we'll use it for zip
+            } else {
+                newItem._file = null;
+            }
+
+            mediaItems.push(newItem);
+            renderTable();
+            resetForm();
+            showToast('Item added');
+        }
+
+        // ---------- SORT ----------
+        document.querySelectorAll('th').forEach(th => {
+            th.addEventListener('click', () => {
+                const key = th.dataset.sortKey;
+                if (!key) return;
+                if (sortState.key === key) {
+                    sortState.ascending = !sortState.ascending;
+                } else {
+                    sortState.key = key;
+                    sortState.ascending = true;
+                }
+                updateSortIndicators();
+                renderTable();
+            });
+        });
+
+        // ---------- ZIP UPLOAD ----------
+        zipUploadInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (!file.name.toLowerCase().endsWith('.zip')) {
+                showToast('Please select a ZIP file');
+                return;
+            }
+
+            try {
+                // Load JSZip from CDN (we'll include script tag dynamically)
+                await ensureJSZipLoaded();
+                const zip = await JSZip.loadAsync(file);
+
+                // Find JSON file (assume one .json file, preferably data.json)
+                let jsonFile = null;
+                let jsonFileName = null;
+                for (const [name, zipEntry] of Object.entries(zip.files)) {
+                    if (!zipEntry.dir && name.toLowerCase().endsWith('.json')) {
+                        jsonFile = zipEntry;
+                        jsonFileName = name;
+                        break;
+                    }
+                }
+                if (!jsonFile) {
+                    showToast('No JSON file found in ZIP');
+                    return;
+                }
+
+                const jsonText = await jsonFile.async('string');
+                let jsonData;
+                try {
+                    jsonData = JSON.parse(jsonText);
+                } catch (err) {
+                    showToast('Invalid JSON in ZIP');
+                    return;
+                }
+
+                // Expect jsonData to be an array of objects, or an object with 'items' array
+                let itemsArray = null;
+                if (Array.isArray(jsonData)) {
+                    itemsArray = jsonData;
+                } else if (jsonData && Array.isArray(jsonData.items)) {
+                    itemsArray = jsonData.items;
+                } else {
+                    showToast('JSON format: expected array or { items: [...] }');
+                    return;
+                }
+
+                // Clean up previous blob URLs
+                revokeAllBlobUrls();
+                mediaItems = [];
+
+                // Process each entry
+                for (const entry of itemsArray) {
+                    const newItem = {
+                        id: generateId(),
+                        title: entry.title || '',
+                        altTitleChapter: entry.altTitleChapter || entry.alt_title_chapter || '',
+                        status: entry.status || '',
+                        description: entry.description || '',
+                        country: entry.country || '',
+                        mediaFileName: entry.mediaFileName || entry.media || null,
+                        mediaDataUrl: null,
+                        _file: null,
+                    };
+
+                    // If mediaFileName exists, try to find it in zip
+                    if (newItem.mediaFileName) {
+                        // Normalize: remove leading ./ or /
+                        let mediaPath = newItem.mediaFileName.replace(/^\.?\//, '');
+                        // Search for matching entry (case-insensitive, basename match)
+                        let mediaEntry = null;
+                        let foundPath = null;
+                        for (const [zipPath, zipEntry] of Object.entries(zip.files)) {
+                            if (zipEntry.dir) continue;
+                            const normalizedZipPath = zipPath.replace(/^\.?\//, '');
+                            // match if path exactly, or basename matches
+                            if (normalizedZipPath === mediaPath || normalizedZipPath.endsWith('/' + mediaPath) || mediaPath === zipPath) {
+                                mediaEntry = zipEntry;
+                                foundPath = zipPath;
+                                break;
+                            }
+                        }
+                        // fallback: try basename
+                        if (!mediaEntry && mediaPath) {
+                            const baseName = mediaPath.split('/').pop();
+                            for (const [zipPath, zipEntry] of Object.entries(zip.files)) {
+                                if (zipEntry.dir) continue;
+                                if (zipPath.split('/').pop() === baseName) {
+                                    mediaEntry = zipEntry;
+                                    foundPath = zipPath;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (mediaEntry) {
+                            const blob = await mediaEntry.async('blob');
+                            const blobUrl = URL.createObjectURL(blob);
+                            blobUrls.add(blobUrl);
+                            newItem.mediaDataUrl = blobUrl;
+                            // Also store the blob for zip export? We'll store the blob and name.
+                            newItem._file = new File([blob], mediaPath.split('/').pop() || 'media', { type: blob.type });
+                        }
+                    }
+
+                    mediaItems.push(newItem);
+                }
+
+                // Reset sort
+                sortState = { key: null, ascending: true };
+                updateSortIndicators();
+                renderTable();
+                showToast(`Loaded ${mediaItems.length} items from ZIP`);
+
+            } catch (err) {
+                console.error(err);
+                showToast('Error processing ZIP: ' + err.message);
+            } finally {
+                zipUploadInput.value = ''; // reset input
+            }
+        });
+
+        // ---------- DOWNLOAD ZIP ----------
+        downloadZipBtn.addEventListener('click', async () => {
+            if (mediaItems.length === 0) {
+                showToast('No items to export');
+                return;
+            }
+
+            await ensureJSZipLoaded();
+            const zip = new JSZip();
+
+            // Build JSON array (exclude internal _file and blob URLs)
+            const jsonItems = mediaItems.map(item => ({
+                title: item.title,
+                altTitleChapter: item.altTitleChapter,
+                status: item.status,
+                description: item.description,
+                country: item.country,
+                mediaFileName: item.mediaFileName || null,
+            }));
+
+            zip.file('data.json', JSON.stringify(jsonItems, null, 2));
+
+            // Add media files if available
+            for (let item of mediaItems) {
+                if (item._file && item.mediaFileName) {
+                    // ensure safe filename
+                    const fileName = item.mediaFileName.replace(/^\.?\//, '');
+                    try {
+                        zip.file(fileName, item._file);
+                    } catch (e) {
+                        console.warn('Could not add file to zip:', fileName, e);
+                    }
+                } else if (item.mediaDataUrl && item.mediaFileName) {
+                    // fallback: try to fetch from blob URL
+                    try {
+                        const response = await fetch(item.mediaDataUrl);
+                        const blob = await response.blob();
+                        const fileName = item.mediaFileName.replace(/^\.?\//, '');
+                        zip.file(fileName, blob);
+                    } catch (e) {
+                        console.warn('Could not fetch blob for zip:', e);
+                    }
+                }
+            }
+
+            const content = await zip.generateAsync({ type: 'blob' });
+            const downloadUrl = URL.createObjectURL(content);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = 'media_export.zip';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(downloadUrl), 2000);
+            showToast('ZIP downloaded');
+        });
+
+        // ---------- ADD NEW ITEM (bottom) ----------
+        addNewItemBtn.addEventListener('click', addItemFromForm);
+
+        // Top "Add new item" scrolls to bottom panel and focuses title
+        topAddNewBtn.addEventListener('click', () => {
+            bottomPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            newTitle.focus();
+        });
+
+        // Clear form
+        clearFormBtn.addEventListener('click', resetForm);
+
+        // Media file display update
+        newMediaFileInput.addEventListener('change', () => {
+            if (newMediaFileInput.files.length > 0) {
+                mediaFileDisplay.textContent = '📎 ' + newMediaFileInput.files[0].name;
+            } else {
+                mediaFileDisplay.textContent = '📷 Choose image';
+            }
+        });
+
+        // ---------- Load JSZip from CDN dynamically ----------
+        function ensureJSZipLoaded() {
+            return new Promise((resolve, reject) => {
+                if (window.JSZip) {
+                    resolve();
+                    return;
+                }
+                const script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+                script.onload = () => resolve();
+                script.onerror = () => reject(new Error('Failed to load JSZip library'));
+                document.head.appendChild(script);
+            });
+        }
+
+        // Initial render
+        renderTable();
+
+        // Also update sort indicators on load
+        updateSortIndicators();
+
+        // Cleanup blob URLs on page unload (optional)
+        window.addEventListener('beforeunload', () => {
+            revokeAllBlobUrls();
+        });
+    })();
+</script>
+</body>
+</html>
