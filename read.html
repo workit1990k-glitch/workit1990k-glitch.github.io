@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Manga Reader — Online + Anime4K</title>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+:root { color-scheme: dark; --contrast:1; --brightness:1; --grayscale:0; --saturate:1; }
+* { box-sizing:border-box; }
+html,body { margin:0; min-height:100%; background:#111; color:#eee; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; user-select:none; }
+body { overflow-x:hidden; }
+button,input,select { font:inherit; }
+button { color:#fff; background:#444; border:0; border-radius:8px; padding:9px 12px; cursor:pointer; }
+button:hover { background:#555; }
+button:disabled { opacity:.5; cursor:wait; }
+#reader { padding:0 0 100px; min-height:100vh; }
+#reader img { display:block; width:100%; max-width:1100px; height:auto; margin:0 auto; filter:contrast(var(--contrast)) brightness(var(--brightness)) grayscale(var(--grayscale)) saturate(var(--saturate)); background:#1a1a1a; }
+.img-placeholder { display:flex; align-items:center; justify-content:center; width:100%; max-width:1100px; margin:0 auto; min-height:240px; background:#191919; color:#666; font-size:12px; }
+.loading { grid-column:1/-1; text-align:center; padding:40px 16px; color:#999; font-size:14px; }
+#library { display:none; position:fixed; inset:0; z-index:30; padding:20px; overflow:auto; background:#111; grid-template-columns:repeat(auto-fill,minmax(140px,160px)); align-content:start; gap:16px; }
+#library.active { display:grid; }
+.book { cursor:pointer; background:#222; padding:8px; border-radius:12px; text-align:center; min-width:0; }
+.book:hover { background:#333; }
+.book img { width:100%; height:220px; object-fit:cover; border-radius:8px; background:#1a1a1a; }
+.book span { display:block; margin-top:8px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.progress-bar { position:fixed; inset:0 0 auto; height:3px; z-index:45; background:#333; pointer-events:none; }
+.progress-fill { height:100%; width:0; background:#00a8ff; transition:width .15s; }
+#tools { display:none; position:fixed; top:12px; right:12px; z-index:25; width:min(290px,calc(100vw - 24px)); max-height:82vh; overflow:auto; padding:14px; border-radius:12px; background:#242424; box-shadow:0 10px 35px #0009; }
+#tools h3 { margin:0 0 12px; font-size:14px; }
+#tools label { display:block; font-size:12px; margin:8px 0; }
+#tools select,#tools button { width:100%; margin-top:5px; }
+.slider-row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; margin:10px 0; }
+.slider-row input { grid-column:1/-1; width:100%; }
+.slider-row span { min-width:38px; text-align:right; color:#aaa; font-size:11px; }
+.filter-label { display:flex!important; justify-content:space-between; align-items:center; gap:8px; }
+#saveFiltersBtn { background:#008fcf; }
+#resetFiltersBtn { background:#666; }
+#upscaleSettings { margin:14px 0 8px; padding:11px; border:1px solid #444; border-radius:9px; }
+#upscaleSettings .checkline { display:flex; align-items:center; gap:8px; margin:0 0 7px; font-size:13px; }
+#upscaleSettings .checkline input { width:16px; height:16px; }
+#upscaleStatus { font-size:11px; color:#aaa; line-height:1.4; }
+#chapterInfo { display:none; position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:18; background:#222e; padding:6px 14px; border-radius:20px; font-size:12px; max-width:75vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+#chapterInfo.visible { display:block; }
+#pageInfo { display:none; position:fixed; bottom:74px; left:12px; z-index:18; background:#222e; padding:6px 11px; border-radius:18px; font-size:12px; pointer-events:none; }
+#pageInfo.visible { display:block; }
+#bottomBar { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:22; display:flex; gap:7px; width:max-content; max-width:calc(100vw - 18px); }
+#bottomBar button { font-size:12px; padding:9px 11px; box-shadow:0 3px 12px #0007; white-space:nowrap; }
+#fileInput,#libraryInput { display:none; }
+#urlDialog { display:none; position:fixed; left:50%; bottom:68px; transform:translateX(-50%); z-index:35; width:min(500px,calc(100vw - 24px)); padding:14px; border-radius:12px; background:#252525; box-shadow:0 12px 40px #000b; }
+#urlDialog.active { display:block; }
+#urlDialog label { display:block; font-size:12px; margin-bottom:8px; }
+#zipUrl { width:100%; padding:10px; color:#fff; background:#151515; border:1px solid #555; border-radius:8px; user-select:text; }
+#urlDialog .url-actions { display:flex; gap:8px; margin-top:8px; }
+#urlDialog .url-actions button { flex:1; }
+#urlStatus { margin-top:8px; color:#aaa; font-size:11px; line-height:1.4; }
+#shortcutsHelp { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:50; width:min(400px,calc(100vw - 28px)); padding:20px; border-radius:12px; background:#222f; box-shadow:0 12px 45px #000b; }
+#shortcutsHelp.active { display:block; }
+#shortcutsHelp h3 { margin:0 0 14px; font-size:16px; }
+#shortcutsHelp table { width:100%; font-size:12px; }
+#shortcutsHelp td { padding:4px 0; }
+#shortcutsHelp kbd { padding:2px 6px; border-radius:4px; background:#444; font-family:monospace; }
+.controls-hidden #bottomBar, .controls-hidden #pageInfo, .controls-hidden #chapterInfo { opacity:0; pointer-events:none; transform:translateY(10px); }
+.controls-hidden #bottomBar { transform:translate(-50%,10px); }
+#anime4kWorkCanvas { position:fixed!important; left:-20000px!important; top:0!important; width:1px!important; height:1px!important; opacity:0!important; pointer-events:none!important; }
+@media (max-width:520px) {
+  #bottomBar { gap:5px; bottom:max(10px,env(safe-area-inset-bottom)); }
+  #bottomBar button { font-size:11px; padding:9px 8px; }
+  #reader { padding-bottom:90px; }
+  #pageInfo { bottom:64px; }
+}
+</style>
+</head>
+<body>
+<input type="file" id="fileInput" accept=".zip,.cbz,application/zip,application/x-cbz">
+<input type="file" id="libraryInput" accept=".zip,.cbz,application/zip,application/x-cbz" multiple>
+<div id="library"></div>
+<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+<div id="chapterInfo"></div>
+<div id="pageInfo"></div>
+
+<div id="shortcutsHelp">
+  <h3>⌨️ Keyboard shortcuts</h3>
+  <table>
+    <tbody>
+      <tr><td><kbd>A</kbd> / <kbd>←</kbd></td><td>Previous chapter</td></tr>
+      <tr><td><kbd>D</kbd> / <kbd>→</kbd></td><td>Next chapter</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Toggle Tools</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Open Library</td></tr>
+      <tr><td><kbd>O</kbd></td><td>Open local file</td></tr>
+      <tr><td><kbd>U</kbd></td><td>Open online ZIP URL</td></tr>
+      <tr><td><kbd>Space</kbd> / <kbd>C</kbd></td><td>Hide/show controls</td></tr>
+      <tr><td><kbd>Ctrl+R</kbd></td><td>Reset filters</td></tr>
+      <tr><td><kbd>?</kbd></td><td>This help</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Close dialog/library/help</td></tr>
+    </tbody>
+  </table>
+  <p style="text-align:center;margin:15px 0 0;color:#888;font-size:11px">Click outside or press Esc to close</p>
+</div>
+
+<div id="tools">
+  <h3>Reader tools</h3>
+  <label>Jump to chapter<select id="folderSelect"><option value="">📁 All pages</option></select></label>
+  <div class="slider-row">
+    <label class="filter-label" for="contrast">Contrast <span id="contrastValue">1.00</span></label>
+    <input type="range" id="contrast" min="80" max="150" value="100">
+  </div>
+  <div class="slider-row">
+    <label class="filter-label" for="brightness">Brightness <span id="brightnessValue">1.00</span></label>
+    <input type="range" id="brightness" min="80" max="150" value="100">
+  </div>
+  <div class="slider-row">
+    <label class="filter-label" for="saturate">Saturation <span id="saturateValue">1.00</span></label>
+    <input type="range" id="saturate" min="0" max="200" value="100">
+  </div>
+  <label><input type="checkbox" id="grayscale"> Grayscale</label>
+
+  <section id="upscaleSettings">
+    <label class="checkline"><input type="checkbox" id="upscaleToggle"> Anime4K upscaling (2×)</label>
+    <div id="upscaleStatus">Off. Enable to upscale the page in view and preload the next 3 pages.</div>
+  </section>
+  <button id="saveFiltersBtn">💾 Save settings</button>
+  <button id="resetFiltersBtn">↺ Reset filters</button>
+</div>
+
+<div id="urlDialog">
+  <label for="zipUrl">Open a ZIP/CBZ from a direct online link</label>
+  <input id="zipUrl" type="url" inputmode="url" placeholder="https://example.com/manga/chapter.cbz" autocomplete="url">
+  <div class="url-actions">
+    <button id="loadUrlBtn">Open online ZIP</button>
+    <button id="closeUrlBtn" type="button">Close</button>
+  </div>
+  <div id="urlStatus">The host must allow browser CORS access. Use a direct .zip/.cbz download URL, not a webpage link.</div>
+</div>
+
+<div id="bottomBar">
+  <button id="singleFileBtn">📄 Open file</button>
+  <button id="openLibrary">📚 Library</button>
+  <button id="onlineZipBtn">🔗 Online ZIP</button>
+  <button id="toggleTools">⚙️ Tools</button>
+</div>
+<div id="reader"></div>
+<canvas id="anime4kWorkCanvas" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+'use strict';
+
+let zip = null;
+let currentZipName = '';
+let currentFolder = '';
+let foldersList = [''];
+let allImages = [];
+let chapterStartIndex = {};
+let intersectionObserver = null;
+let currentBlobURLs = [];
+let thumbURLs = [];
+let imageCache = new Map();
+let assetPromises = new Map();
+let upscaledCache = new Map();
+let upscaleEnabled = false;
+let desiredUpscaleIndices = new Set();
+let failedUpscaleIndices = new Set();
+let upscaleQueueRunning = false;
+let anime4kPromise = null;
+let imageUpscaler = null;
+let archiveGeneration = 0;
+let scrollTimeout = null;
+let controlsVisible = true;
+
+const root = document.documentElement;
+const fileInput = document.getElementById('fileInput');
+const libraryInput = document.getElementById('libraryInput');
+const libraryEl = document.getElementById('library');
+const readerEl = document.getElementById('reader');
+const progressFill = document.getElementById('progressFill');
+const chapterInfo = document.getElementById('chapterInfo');
+const pageInfo = document.getElementById('pageInfo');
+const shortcutsHelp = document.getElementById('shortcutsHelp');
+const toolsEl = document.getElementById('tools');
+const folderSelect = document.getElementById('folderSelect');
+const urlDialog = document.getElementById('urlDialog');
+const zipUrlInput = document.getElementById('zipUrl');
+const urlStatus = document.getElementById('urlStatus');
+const loadUrlBtn = document.getElementById('loadUrlBtn');
+const contrast = document.getElementById('contrast');
+const brightness = document.getElementById('brightness');
+const saturate = document.getElementById('saturate');
+const grayscaleToggle = document.getElementById('grayscale');
+const contrastValue = document.getElementById('contrastValue');
+const brightnessValue = document.getElementById('brightnessValue');
+const saturateValue = document.getElementById('saturateValue');
+const upscaleToggle = document.getElementById('upscaleToggle');
+const upscaleStatus = document.getElementById('upscaleStatus');
+const workCanvas = document.getElementById('anime4kWorkCanvas');
+const DEFAULTS = { contrast:100, brightness:100, saturate:100, grayscale:false };
+const ANIME4K_SCRIPT = 'https://cdn.jsdelivr.net/npm/anime4k.js@1.1.9/dist/anime4k.js';
+const UPSCALE_LOOKAHEAD = 3;
+const MAX_UPSCALE_EDGE = 16384;
+const MAX_UPSCALE_PIXELS = 50000000;
+
+function safeStorageGet(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+function safeStorageSet(key, value) {
+  try { localStorage.setItem(key, value); } catch (_) { /* storage may be disabled */ }
+}
+function setProgress(percent) {
+  progressFill.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+}
+function setUpscaleStatus(message) {
+  upscaleStatus.textContent = message;
+}
+function naturalSort(a, b) {
+  return a.localeCompare(b, undefined, { numeric:true, sensitivity:'base' });
+}
+
+/* ---------- image filters ---------- */
+function updateFilters() {
+  const c = Number(contrast.value) / 100;
+  const b = Number(brightness.value) / 100;
+  const s = Number(saturate.value) / 100;
+  const g = grayscaleToggle.checked ? 1 : 0;
+  contrastValue.textContent = c.toFixed(2);
+  brightnessValue.textContent = b.toFixed(2);
+  saturateValue.textContent = s.toFixed(2);
+  root.style.setProperty('--contrast', c);
+  root.style.setProperty('--brightness', b);
+  root.style.setProperty('--saturate', s);
+  root.style.setProperty('--grayscale', g);
+}
+[contrast, brightness, saturate].forEach(el => el.addEventListener('input', updateFilters));
+grayscaleToggle.addEventListener('change', updateFilters);
+
+function saveSettings() {
+  safeStorageSet('mangaReaderFilters', JSON.stringify({
+    contrast:contrast.value,
+    brightness:brightness.value,
+    saturate:saturate.value,
+    grayscale:grayscaleToggle.checked,
+    upscale:upscaleToggle.checked
+  }));
+  const btn = document.getElementById('saveFiltersBtn');
+  btn.textContent = '✓ Saved';
+  setTimeout(() => { btn.textContent = '💾 Save settings'; }, 1300);
+}
+function loadSettings() {
+  const saved = safeStorageGet('mangaReaderFilters');
+  if (saved) {
+    try {
+      const s = JSON.parse(saved);
+      if (s.contrast != null) contrast.value = s.contrast;
+      if (s.brightness != null) brightness.value = s.brightness;
+      if (s.saturate != null) saturate.value = s.saturate;
+      if (s.grayscale != null) grayscaleToggle.checked = Boolean(s.grayscale);
+      if (s.upscale != null) upscaleToggle.checked = Boolean(s.upscale);
+    } catch (err) { console.warn('Could not read saved filters', err); }
+  }
+  const savedUpscale = safeStorageGet('mangaReaderUpscale');
+  if (savedUpscale !== null) upscaleToggle.checked = savedUpscale === '1';
+  updateFilters();
+  upscaleEnabled = upscaleToggle.checked;
+}
+function resetFilters() {
+  contrast.value = DEFAULTS.contrast;
+  brightness.value = DEFAULTS.brightness;
+  saturate.value = DEFAULTS.saturate;
+  grayscaleToggle.checked = DEFAULTS.grayscale;
+  updateFilters();
+  const btn = document.getElementById('resetFiltersBtn');
+  btn.textContent = '✓ Reset';
+  setTimeout(() => { btn.textContent = '↺ Reset filters'; }, 1300);
+}
+document.getElementById('saveFiltersBtn').addEventListener('click', saveSettings);
+document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
+
+/* ---------- memory cleanup ---------- */
+function cleanupBlobURLs() {
+  if (intersectionObserver) {
+    intersectionObserver.disconnect();
+    intersectionObserver = null;
+  }
+  currentBlobURLs.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} });
+  currentBlobURLs = [];
+  imageCache.clear();
+  assetPromises.clear();
+  upscaledCache.forEach(item => { try { URL.revokeObjectURL(item.url); } catch (_) {} });
+  upscaledCache.clear();
+  failedUpscaleIndices.clear();
+  desiredUpscaleIndices.clear();
+  if (imageUpscaler) {
+    try { imageUpscaler.detachSource(); } catch (_) {}
+  }
+}
+function cleanupThumbnails() {
+  thumbURLs.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} });
+  thumbURLs = [];
+}
+function resetArchiveState() {
+  archiveGeneration++;
+  cleanupBlobURLs();
+  cleanupThumbnails();
+  zip = null;
+  currentZipName = '';
+  currentFolder = '';
+  foldersList = [''];
+  allImages = [];
+  chapterStartIndex = {};
+  readerEl.replaceChildren();
+  pageInfo.classList.remove('visible');
+  chapterInfo.classList.remove('visible');
+  setProgress(0);
+}
+
+/* ---------- toolbar and dialogs ---------- */
+document.getElementById('toggleTools').addEventListener('click', (event) => {
+  event.stopPropagation();
+  toolsEl.style.display = toolsEl.style.display === 'block' ? 'none' : 'block';
+});
+document.getElementById('singleFileBtn').addEventListener('click', (event) => {
+  event.stopPropagation();
+  fileInput.click();
+});
+document.getElementById('openLibrary').addEventListener('click', (event) => {
+  event.stopPropagation();
+  libraryEl.innerHTML = '<div class="loading">Select one or more ZIP/CBZ files…</div>';
+  libraryEl.classList.add('active');
+  setProgress(0);
+  libraryInput.click();
+});
+document.getElementById('onlineZipBtn').addEventListener('click', (event) => {
+  event.stopPropagation();
+  urlDialog.classList.toggle('active');
+  if (urlDialog.classList.contains('active')) zipUrlInput.focus();
+});
+document.getElementById('closeUrlBtn').addEventListener('click', () => urlDialog.classList.remove('active'));
+
+/* ---------- file loading ---------- */
+fileInput.addEventListener('change', async (event) => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!/\.(zip|cbz)$/i.test(file.name)) {
+    showChapterInfo('Please choose a .zip or .cbz archive');
+    return;
+  }
+  libraryEl.innerHTML = `<div class="loading">Loading ${escapeHTML(file.name)}…</div>`;
+  libraryEl.classList.add('active');
+  try {
+    await loadZipFile(file);
+    libraryEl.classList.remove('active');
+  } catch (err) {
+    showLibraryError(err);
+  }
+});
+
+async function loadZipFile(file) {
+  resetArchiveState();
+  currentZipName = file.name || 'Online archive';
+  setProgress(8);
+  try {
+    if (!window.JSZip) throw new Error('JSZip did not load. Check your connection and reload this page.');
+    zip = await JSZip.loadAsync(file, { checkCRC32:false });
+    setProgress(55);
+    const folders = new Set();
+    for (const path of Object.keys(zip.files)) {
+      if (zip.files[path].dir) continue;
+      const parts = path.split('/').filter(Boolean);
+      if (parts.length > 1) folders.add(parts[0]);
+    }
+    foldersList = ['', ...Array.from(folders).sort(naturalSort)];
+    folderSelect.replaceChildren(new Option('📁 All pages (full manga)', ''));
+    foldersList.filter(Boolean).forEach(folder => folderSelect.add(new Option(`📑 ${folder}`, folder)));
+    currentFolder = '';
+    folderSelect.value = '';
+    window.scrollTo({ top:0, behavior:'auto' });
+    await loadAllImagesStreaming();
+    showChapterInfo(`📖 ${currentZipName}`);
+    setProgress(0);
+  } catch (err) {
+    setProgress(0);
+    throw err;
+  }
+}
+
+/* ---------- online ZIP/CBZ URL ---------- */
+function filenameFromURL(url) {
+  try {
+    const pathname = new URL(url).pathname;
+    const last = pathname.split('/').filter(Boolean).pop() || 'online-manga.zip';
+    const decoded = decodeURIComponent(last);
+    return /\.(zip|cbz)$/i.test(decoded) ? decoded : `${decoded}.zip`;
+  } catch (_) { return 'online-manga.zip'; }
+}
+async function fetchArchiveWithProgress(url) {
+  const response = await fetch(url, { method:'GET', mode:'cors', credentials:'omit' });
+  if (!response.ok) throw new Error(`Download failed: HTTP ${response.status} ${response.statusText}`);
+  const total = Number(response.headers.get('content-length')) || 0;
+  if (!response.body || !response.body.getReader) {
+    const blob = await response.blob();
+    setProgress(45);
+    return blob;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    chunks.push(part.value);
+    received += part.value.byteLength;
+    setProgress(total ? Math.min(45, Math.round(received / total * 45)) : 18);
+    if (!total) urlStatus.textContent = `Downloading… ${formatBytes(received)}`;
+  }
+  return new Blob(chunks, { type:'application/zip' });
+}
+function formatBytes(bytes) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+async function openOnlineZip() {
+  const raw = zipUrlInput.value.trim();
+  if (!raw) {
+    urlStatus.textContent = 'Paste a direct .zip or .cbz URL first.';
+    return;
+  }
+  let parsed;
+  try {
+    parsed = new URL(raw);
+    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Only http:// and https:// links are supported.');
+  } catch (err) {
+    urlStatus.textContent = err.message || 'That URL is not valid.';
+    return;
+  }
+  loadUrlBtn.disabled = true;
+  urlStatus.textContent = 'Connecting to archive host…';
+  libraryEl.innerHTML = '<div class="loading">Downloading online manga archive…</div>';
+  libraryEl.classList.add('active');
+  setProgress(2);
+  try {
+    const blob = await fetchArchiveWithProgress(parsed.href);
+    setProgress(48);
+    const file = new File([blob], filenameFromURL(parsed.href), { type:'application/zip' });
+    urlStatus.textContent = `Downloaded ${formatBytes(blob.size)}. Opening archive…`;
+    await loadZipFile(file);
+    libraryEl.classList.remove('active');
+    urlDialog.classList.remove('active');
+    urlStatus.textContent = 'Ready.';
+  } catch (err) {
+    setProgress(0);
+    libraryEl.classList.remove('active');
+    const message = err && err.message ? err.message : String(err);
+    urlStatus.textContent = /failed to fetch|networkerror|cors|cross-origin/i.test(message)
+      ? 'Browser blocked this download. The ZIP host must send Access-Control-Allow-Origin headers (CORS). Try a direct raw/download URL or host the ZIP on a CORS-enabled server.'
+      : `Could not open archive: ${message}`;
+  } finally {
+    loadUrlBtn.disabled = false;
+  }
+}
+loadUrlBtn.addEventListener('click', openOnlineZip);
+zipUrlInput.addEventListener('keydown', event => { if (event.key === 'Enter') openOnlineZip(); });
+
+/* ---------- library thumbnail helpers ---------- */
+function isImagePath(path) {
+  return /\.(jpe?g|png|webp|gif|avif)$/i.test(path) && !path.includes('__MACOSX');
+}
+async function extractFirstImageThumbnail(file) {
+  const tempZip = await JSZip.loadAsync(file, { checkCRC32:false });
+  const firstPath = Object.keys(tempZip.files)
+    .filter(path => !tempZip.files[path].dir && isImagePath(path))
+    .sort(naturalSort)[0];
+  if (!firstPath) return null;
+  const blob = await tempZip.files[firstPath].async('blob');
+  const url = URL.createObjectURL(blob);
+  thumbURLs.push(url);
+  return url;
+}
+async function processWithConcurrency(items, processor, concurrency=3) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  let completed = 0;
+  async function worker() {
+    while (true) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      try { results[index] = await processor(items[index], index); }
+      catch (err) { console.warn('Library item failed', items[index]?.name, err); results[index] = null; }
+      completed++;
+      setProgress(Math.round(completed / items.length * 100));
+    }
+  }
+  await Promise.all(Array.from({ length:Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+libraryInput.addEventListener('change', async (event) => {
+  const files = Array.from(event.target.files || []).filter(file => /\.(zip|cbz)$/i.test(file.name));
+  event.target.value = '';
+  if (!files.length) {
+    libraryEl.innerHTML = '<div class="loading">No ZIP/CBZ files selected.</div>';
+    return;
+  }
+  libraryEl.innerHTML = `<div class="loading">Scanning ${files.length} archive(s)…</div>`;
+  cleanupThumbnails();
+  const books = await processWithConcurrency(files, async (file, index) => {
+    libraryEl.querySelector('.loading')?.replaceChildren(document.createTextNode(`Scanning ${index + 1}/${files.length}: ${file.name}`));
+    const thumb = await extractFirstImageThumbnail(file);
+    return { file, name:file.name.replace(/\.(zip|cbz)$/i,''), thumb };
+  }, 3);
+  setProgress(0);
+  renderLibrary(books.filter(Boolean));
+});
+function renderLibrary(books) {
+  libraryEl.replaceChildren();
+  if (!books.length) {
+    libraryEl.innerHTML = '<div class="loading">No valid manga archives found.</div>';
+    return;
+  }
+  books.forEach(book => {
+    const card = document.createElement('div');
+    card.className = 'book';
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.alt = `${book.name} cover`;
+    img.src = book.thumb || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="160" height="220"%3E%3Crect fill="%23222" width="100%25" height="100%25"/%3E%3Ctext x="50%25" y="50%25" fill="%23666" font-size="12" text-anchor="middle" dominant-baseline="middle"%3ENo Preview%3C/text%3E%3C/svg%3E';
+    const title = document.createElement('span');
+    title.textContent = book.name;
+    title.title = book.name;
+    card.append(img, title);
+    card.addEventListener('click', async () => {
+      libraryEl.innerHTML = `<div class="loading">Opening ${escapeHTML(book.name)}…</div>`;
+      try {
+        await loadZipFile(book.file);
+        libraryEl.classList.remove('active');
+      } catch (err) { showLibraryError(err); }
+    });
+    libraryEl.appendChild(card);
+  });
+}
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function showLibraryError(err) {
+  libraryEl.classList.add('active');
+  libraryEl.innerHTML = `<div class="loading" style="color:#f88">Error: ${escapeHTML(err?.message || String(err))}</div>`;
+}
+
+/* ---------- archive page list and lazy image loading ---------- */
+async function loadAllImagesStreaming() {
+  const paths = Object.keys(zip.files)
+    .filter(path => !zip.files[path].dir && isImagePath(path))
+    .sort(naturalSort);
+  allImages = paths;
+  chapterStartIndex = {};
+  readerEl.replaceChildren();
+  if (!allImages.length) throw new Error('No supported page images were found in this ZIP/CBZ.');
+  const fragment = document.createDocumentFragment();
+  for (let i=0; i<allImages.length; i++) {
+    const path = allImages[i];
+    const folder = path.includes('/') ? path.split('/')[0] : '';
+    const placeholder = document.createElement('div');
+    placeholder.className = 'img-placeholder';
+    placeholder.textContent = `📄 Page ${i + 1}`;
+    placeholder.dataset.path = path;
+    placeholder.dataset.folder = folder;
+    placeholder.dataset.pageIndex = String(i);
+    placeholder.style.height = '420px';
+    if (folder && !chapterStartIndex[folder]) chapterStartIndex[folder] = { index:i, element:placeholder };
+    fragment.appendChild(placeholder);
+  }
+  readerEl.appendChild(fragment);
+  setupImageObserver();
+  pageInfo.textContent = `📄 Page 1 / ${allImages.length}`;
+  pageInfo.classList.add('visible');
+  setProgress(75);
+  if (upscaleEnabled) refreshUpscaleWindow();
+}
+
+async function getImageAsset(path, generation=archiveGeneration) {
+  if (imageCache.has(path)) return imageCache.get(path);
+  if (assetPromises.has(path)) return assetPromises.get(path);
+  const promise = (async () => {
+    if (!zip || !zip.files[path]) throw new Error(`Image not found in archive: ${path}`);
+    const blob = await zip.files[path].async('blob');
+    if (generation !== archiveGeneration) throw new Error('Archive changed while loading the image.');
+    const url = URL.createObjectURL(blob);
+    currentBlobURLs.push(url);
+    const asset = { blob, url };
+    imageCache.set(path, asset);
+    return asset;
+  })();
+  assetPromises.set(path, promise);
+  try { return await promise; }
+  finally { assetPromises.delete(path); }
+}
+function setupImageObserver() {
+  if (intersectionObserver) intersectionObserver.disconnect();
+  if (!('IntersectionObserver' in window)) {
+    readerEl.querySelectorAll('.img-placeholder').forEach(el => { void loadPlaceholder(el); });
+    return;
+  }
+  intersectionObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        intersectionObserver.unobserve(entry.target);
+        void loadPlaceholder(entry.target);
+      }
+    });
+  }, { rootMargin:'350px 0px', threshold:0.01 });
+  readerEl.querySelectorAll('.img-placeholder').forEach(el => intersectionObserver.observe(el));
+}
+async function loadPlaceholder(placeholder) {
+  if (!placeholder.isConnected) return;
+  const path = placeholder.dataset.path;
+  const pageIndex = Number(placeholder.dataset.pageIndex);
+  const generation = archiveGeneration;
+  try {
+    const asset = await getImageAsset(path, generation);
+    if (!placeholder.isConnected || generation !== archiveGeneration) return;
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = path;
+    img.title = `Page ${pageIndex + 1} / ${allImages.length}`;
+    img.dataset.path = path;
+    img.dataset.folder = placeholder.dataset.folder || '';
+    img.dataset.pageIndex = String(pageIndex);
+    img.dataset.originalSrc = asset.url;
+    img.src = asset.url;
+    if (img.dataset.folder && chapterStartIndex[img.dataset.folder]?.element === placeholder) {
+      chapterStartIndex[img.dataset.folder].element = img;
+    }
+    placeholder.replaceWith(img);
+    applyUpscaledImage(pageIndex);
+    setTimeout(updatePageInfo, 0);
+  } catch (err) {
+    if (placeholder.isConnected) {
+      placeholder.textContent = '❌ Failed to load page';
+      placeholder.style.color = '#f66';
+    }
+    console.warn('Page load failed:', path, err);
+  }
+}
+
+/* ---------- page tracking and chapter navigation ---------- */
+function getCurrentPageIndex() {
+  const elements = readerEl.querySelectorAll('img[data-page-index], .img-placeholder[data-page-index]');
+  if (!elements.length) return 0;
+  const center = window.innerHeight * 0.5;
+  let nearestIndex = 0;
+  let nearestDistance = Infinity;
+  for (const el of elements) {
+    const rect = el.getBoundingClientRect();
+    const index = Number(el.dataset.pageIndex) || 0;
+    if (rect.top <= center && rect.bottom >= center) return index;
+    const distance = rect.top > center ? rect.top - center : center - rect.bottom;
+    if (distance < nearestDistance) { nearestDistance = distance; nearestIndex = index; }
+    if (rect.top > center && nearestDistance !== Infinity) break;
+  }
+  return nearestIndex;
+}
+function updatePageInfo() {
+  if (!allImages.length) return;
+  const index = getCurrentPageIndex();
+  pageInfo.textContent = `📄 Page ${index + 1} / ${allImages.length}`;
+  if (upscaleEnabled) refreshUpscaleWindow(index);
+}
+window.addEventListener('scroll', () => {
+  if (!allImages.length) return;
+  clearTimeout(scrollTimeout);
+  scrollTimeout = setTimeout(updatePageInfo, 90);
+}, { passive:true });
+function scrollToChapter(folder) {
+  currentFolder = folder || '';
+  if (!currentFolder) {
+    window.scrollTo({ top:0, behavior:'smooth' });
+    showChapterInfo('📖 All pages');
+    return;
+  }
+  const chapter = chapterStartIndex[currentFolder];
+  if (chapter?.element) {
+    chapter.element.scrollIntoView({ behavior:'smooth', block:'start' });
+    showChapterInfo(`📑 ${currentFolder}`);
+  }
+}
+folderSelect.addEventListener('change', () => scrollToChapter(folderSelect.value));
+function showChapterInfo(message) {
+  chapterInfo.textContent = message;
+  chapterInfo.classList.add('visible');
+  clearTimeout(showChapterInfo.timer);
+  showChapterInfo.timer = setTimeout(() => chapterInfo.classList.remove('visible'), 2400);
+}
+
+/* ---------- Anime4K.js lazy loader and image upscaling ---------- */
+function loadAnime4KLibrary() {
+  if (window.Anime4KJS?.ImageUpscaler) return Promise.resolve(window.Anime4KJS);
+  if (anime4kPromise) return anime4kPromise;
+  anime4kPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-anime4k-loader]');
+    const script = existing || document.createElement('script');
+    script.src = ANIME4K_SCRIPT;
+    script.async = true;
+    script.dataset.anime4kLoader = 'true';
+    script.onload = () => window.Anime4KJS?.ImageUpscaler
+      ? resolve(window.Anime4KJS)
+      : reject(new Error('Anime4K loaded, but ImageUpscaler was not exported.'));
+    script.onerror = () => reject(new Error('Could not load Anime4K.js from jsDelivr.'));
+    if (!existing) document.head.appendChild(script);
+  }).catch(err => { anime4kPromise = null; throw err; });
+  return anime4kPromise;
+}
+async function ensureImageUpscaler() {
+  const api = await loadAnime4KLibrary();
+  if (!api.ANIME4KJS_SIMPLE_S_2X) throw new Error('This Anime4K.js build does not export the Simple S 2× preset.');
+  if (!imageUpscaler) {
+    if (!('OffscreenCanvas' in window)) throw new Error('This browser has no OffscreenCanvas support, which this Anime4K.js build uses for its GPU capability check.');
+    if (typeof api.ImageUpscaler.isSupported === 'function' && !api.ImageUpscaler.isSupported()) {
+      throw new Error('Anime4K needs WebGL with floating-point linear texture support. This browser/GPU did not report support.');
+    }
+    imageUpscaler = new api.ImageUpscaler(api.ANIME4KJS_SIMPLE_S_2X);
+  }
+  return imageUpscaler;
+}
+function waitForImage(image) {
+  if (image.complete && image.naturalWidth) return Promise.resolve();
+  if (typeof image.decode === 'function') return image.decode();
+  return new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error('Could not decode source page image.'));
+  });
+}
+function dataURLToBlob(dataURL) {
+  const parts = dataURL.split(',');
+  const mime = (parts[0].match(/data:([^;]+)/) || [,'image/png'])[1];
+  const binary = atob(parts[1]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i=0; i<binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type:mime });
+}
+async function upscalePage(pageIndex) {
+  const path = allImages[pageIndex];
+  if (!path || upscaledCache.has(pageIndex)) return;
+  const generation = archiveGeneration;
+  const asset = await getImageAsset(path, generation);
+  const source = new Image();
+  source.decoding = 'async';
+  source.src = asset.url;
+  await waitForImage(source);
+  if (generation !== archiveGeneration) return;
+  const outWidth = source.naturalWidth * 2;
+  const outHeight = source.naturalHeight * 2;
+  if (outWidth > MAX_UPSCALE_EDGE || outHeight > MAX_UPSCALE_EDGE || outWidth * outHeight > MAX_UPSCALE_PIXELS) {
+    throw new Error(`Page ${pageIndex + 1} is too large for safe 2× GPU processing (${source.naturalWidth}×${source.naturalHeight}).`);
+  }
+  const scaler = await ensureImageUpscaler();
+  let dataURL;
+  try {
+    scaler.attachSource(source, workCanvas);
+    scaler.upscale();
+    // Read synchronously before the browser can discard the WebGL drawing buffer.
+    dataURL = workCanvas.toDataURL('image/png');
+  } finally {
+    try { scaler.detachSource(); } catch (_) {}
+  }
+  if (!dataURL || dataURL.length < 100) throw new Error('Anime4K did not produce an output image.');
+  const blob = dataURLToBlob(dataURL);
+  const url = URL.createObjectURL(blob);
+  if (generation !== archiveGeneration) {
+    URL.revokeObjectURL(url);
+    return;
+  }
+  upscaledCache.set(pageIndex, { url, blob });
+  applyUpscaledImage(pageIndex);
+}
+function applyUpscaledImage(pageIndex) {
+  const el = readerEl.querySelector(`img[data-page-index="${pageIndex}"]`);
+  if (!el) return;
+  const cached = upscaledCache.get(pageIndex);
+  if (upscaleEnabled && cached) {
+    if (el.src !== cached.url) el.src = cached.url;
+  } else if (el.dataset.originalSrc && el.src !== el.dataset.originalSrc) {
+    el.src = el.dataset.originalSrc;
+  }
+}
+function applyUpscaleToggle(enabled) {
+  upscaleEnabled = enabled;
+  safeStorageSet('mangaReaderUpscale', enabled ? '1' : '0');
+  if (!enabled) {
+    desiredUpscaleIndices.clear();
+    readerEl.querySelectorAll('img[data-page-index]').forEach(img => {
+      if (img.dataset.originalSrc) img.src = img.dataset.originalSrc;
+    });
+    if (imageUpscaler) {
+      try { imageUpscaler.detachSource(); } catch (_) {}
+    }
+    setUpscaleStatus('Off. Original page images are displayed.');
+    return;
+  }
+  setUpscaleStatus('Loading Anime4K.js…');
+  if (allImages.length) refreshUpscaleWindow();
+  else loadAnime4KLibrary().then(() => setUpscaleStatus('Anime4K ready. Open a manga to start upscaling.'))
+    .catch(err => setUpscaleStatus(err.message));
+}
+upscaleToggle.addEventListener('change', () => applyUpscaleToggle(upscaleToggle.checked));
+
+function pruneUpscaleCache(baseIndex) {
+  const minKeep = Math.max(0, baseIndex - 1);
+  const maxKeep = Math.min(allImages.length - 1, baseIndex + UPSCALE_LOOKAHEAD + 1);
+  for (const [index, item] of upscaledCache) {
+    if (index >= minKeep && index <= maxKeep) continue;
+    const el = readerEl.querySelector(`img[data-page-index="${index}"]`);
+    if (el && el.src === item.url && el.dataset.originalSrc) el.src = el.dataset.originalSrc;
+    URL.revokeObjectURL(item.url);
+    upscaledCache.delete(index);
+  }
+}
+function refreshUpscaleWindow(baseIndex=getCurrentPageIndex()) {
+  if (!upscaleEnabled || !zip || !allImages.length) return;
+  desiredUpscaleIndices = new Set();
+  const start = Math.max(0, Math.min(baseIndex, allImages.length - 1));
+  for (let i=start; i<=Math.min(allImages.length - 1, start + UPSCALE_LOOKAHEAD); i++) {
+    desiredUpscaleIndices.add(i);
+    applyUpscaledImage(i);
+  }
+  pruneUpscaleCache(start);
+  void runUpscaleQueue();
+}
+async function runUpscaleQueue() {
+  if (upscaleQueueRunning || !upscaleEnabled) return;
+  upscaleQueueRunning = true;
+  try {
+    await ensureImageUpscaler();
+    while (upscaleEnabled) {
+      const next = Array.from(desiredUpscaleIndices)
+        .sort((a,b) => a-b)
+        .find(index => !upscaledCache.has(index) && !failedUpscaleIndices.has(index));
+      if (next == null) break;
+      try {
+        setUpscaleStatus(`Anime4K: processing page ${next + 1}…`);
+        await upscalePage(next);
+      } catch (err) {
+        failedUpscaleIndices.add(next);
+        console.warn('Anime4K upscale failed for page', next + 1, err);
+        setUpscaleStatus(`Anime4K skipped page ${next + 1}: ${err.message}`);
+      }
+      await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    }
+    if (upscaleEnabled) {
+      const base = getCurrentPageIndex();
+      const ready = Array.from(desiredUpscaleIndices).filter(i => upscaledCache.has(i)).length;
+      const total = desiredUpscaleIndices.size;
+      setUpscaleStatus(`Anime4K Simple S 2× · ${ready}/${total} queued pages ready (current + next 3).`);
+    }
+  } catch (err) {
+    setUpscaleStatus(err.message || 'Anime4K could not start.');
+  } finally {
+    upscaleQueueRunning = false;
+    const hasPending = Array.from(desiredUpscaleIndices).some(i => !upscaledCache.has(i) && !failedUpscaleIndices.has(i));
+    if (upscaleEnabled && hasPending) void runUpscaleQueue();
+  }
+}
+
+/* ---------- keyboard shortcuts ---------- */
+document.addEventListener('keydown', event => {
+  const target = event.target;
+  const isTyping = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+  if (event.key === 'Escape') {
+    libraryEl.classList.remove('active');
+    shortcutsHelp.classList.remove('active');
+    urlDialog.classList.remove('active');
+    return;
+  }
+  if (isTyping) return;
+  if (event.key === '?' || (event.key === '/' && event.shiftKey)) {
+    event.preventDefault();
+    shortcutsHelp.classList.toggle('active');
+    return;
+  }
+  if (libraryEl.classList.contains('active') || shortcutsHelp.classList.contains('active') || urlDialog.classList.contains('active')) return;
+  const lower = event.key.toLowerCase();
+  if ((lower === 'd' || event.key === 'ArrowRight') && foldersList.length > 1) {
+    const idx = foldersList.indexOf(currentFolder);
+    currentFolder = foldersList[(idx + 1) % foldersList.length];
+    folderSelect.value = currentFolder;
+    scrollToChapter(currentFolder);
+  } else if ((lower === 'a' || event.key === 'ArrowLeft') && foldersList.length > 1) {
+    const idx = foldersList.indexOf(currentFolder);
+    currentFolder = foldersList[(idx - 1 + foldersList.length) % foldersList.length];
+    folderSelect.value = currentFolder;
+    scrollToChapter(currentFolder);
+  } else if (lower === 't') {
+    toolsEl.style.display = toolsEl.style.display === 'block' ? 'none' : 'block';
+  } else if (lower === 'l') {
+    document.getElementById('openLibrary').click();
+  } else if (lower === 'o') {
+    fileInput.click();
+  } else if (lower === 'u') {
+    urlDialog.classList.add('active');
+    zipUrlInput.focus();
+  } else if (event.key === ' ' || lower === 'c') {
+    event.preventDefault();
+    controlsVisible = !controlsVisible;
+    document.body.classList.toggle('controls-hidden', !controlsVisible);
+    if (!controlsVisible) toolsEl.style.display = 'none';
+  } else if (lower === 'r' && event.ctrlKey) {
+    event.preventDefault();
+    resetFilters();
+  }
+});
+shortcutsHelp.addEventListener('click', event => {
+  if (event.target === shortcutsHelp) shortcutsHelp.classList.remove('active');
+});
+document.addEventListener('click', event => {
+  if (event.target.closest('#tools,#bottomBar,#urlDialog,#library,#shortcutsHelp,input,select,button')) return;
+  controlsVisible = !controlsVisible;
+  document.body.classList.toggle('controls-hidden', !controlsVisible);
+  if (!controlsVisible) toolsEl.style.display = 'none';
+});
+
+/* ---------- initialise ---------- */
+loadSettings();
+if (upscaleEnabled) {
+  // Keep the checkbox and saved preference aligned; actual processing starts once a book is open.
+  upscaleToggle.checked = true;
+  setUpscaleStatus('Enabled. Anime4K will start when a manga archive is opened.');
+}
+const startupZipURL = new URLSearchParams(location.search).get('zip');
+if (startupZipURL) {
+  zipUrlInput.value = startupZipURL;
+  setTimeout(() => openOnlineZip(), 0);
+}
+window.addEventListener('beforeunload', () => {
+  cleanupBlobURLs();
+  cleanupThumbnails();
+  if (intersectionObserver) intersectionObserver.disconnect();
+});
+})();
+</script>
+</body>
+</html>
