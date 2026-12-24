@@ -53,6 +53,55 @@ function clearState() {
     updateProgressUI();
 }
 
+// --- Turnstile Pause-and-Prompt ---
+function showTurnstilePrompt() {
+    return new Promise((resolve) => {
+        // Remove any existing prompt
+        const existing = document.getElementById("wtrTurnstileBanner");
+        if (existing) existing.remove();
+
+        const banner = document.createElement("div");
+        banner.id = "wtrTurnstileBanner";
+        banner.style.cssText = `
+            position: fixed; top: 0; left: 0; right: 0;
+            background: #ffc107; color: #000;
+            padding: 14px 16px; text-align: center;
+            z-index: 99999; font-family: sans-serif;
+            font-size: 14px; font-weight: 500;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            line-height: 1.5;
+        `;
+        banner.innerHTML = `
+            ⚠️ <strong>Verification required.</strong>
+            WTR-Lab has rate-limited the API. Please open any chapter of this novel
+            in the browser, complete the <em>"Verify you are human"</em> checkbox,
+            then click Continue.
+            <div style="margin-top: 10px;">
+                <button id="tsContinueBtn" style="
+                    padding: 6px 18px; margin-right: 8px;
+                    background: #28a745; color: #fff; border: none;
+                    border-radius: 4px; cursor: pointer; font-size: 13px;
+                ">✓ Continue</button>
+                <button id="tsStopBtn" style="
+                    padding: 6px 18px;
+                    background: #dc3545; color: #fff; border: none;
+                    border-radius: 4px; cursor: pointer; font-size: 13px;
+                ">✕ Stop</button>
+            </div>
+        `;
+        document.body.appendChild(banner);
+
+        document.getElementById("tsContinueBtn").onclick = () => {
+            banner.remove();
+            resolve(true);
+        };
+        document.getElementById("tsStopBtn").onclick = () => {
+            banner.remove();
+            resolve(false);
+        };
+    });
+}
+
 // --- 1. Chapter Info ---
 const dom = document;
 const leaves = dom.baseURI.split("/");
@@ -305,8 +354,13 @@ async function fetchChapterContent(order) {
     if (json?.code === "CHAPTER_LOCKED") {
         throw new Error("Chapter is not AI translated (CHAPTER_LOCKED)");
     }
-    if (json?.requireTurnstile || json?.code == 1401) {
-        throw new Error("Turnstile verification required. Please open the chapter in browser first.");
+    if (json?.requireTurnstile) {
+        const err = new Error("TURNSTILE_REQUIRED");
+        err.code = "TURNSTILE_REQUIRED";
+        throw err;
+    }
+    if (json?.code == 1401) {
+        throw new Error("Turnstile verification required (code 1401).");
     }
     if (!json?.content_url) {
         throw new Error("No content_url in response. Chapter may not be available.");
@@ -595,7 +649,7 @@ async function generateAndDownloadEpub(metadata, startOrder, endOrder) {
     if (progressText) progressText.textContent = `✓ EPUB ready!`;
 }
 
-// --- Main Download Loop ---
+// --- Main Download Loop (with Turnstile pause-and-prompt) ---
 async function runDownloadLoop() {
     const range = rangeInput.value.trim();
     const chaptersToDownload = getChaptersInRange(range);
@@ -604,22 +658,51 @@ async function runDownloadLoop() {
     
     if (remaining.length === 0) { alert("All chapters in range already downloaded!"); isDownloading = false; updateProgressUI(); return; }
     
-    for (const ch of remaining) {
+    let i = 0;
+    while (i < remaining.length) {
         if (stopRequested || !isDownloading) break;
+        const ch = remaining[i];
         if (progressText) progressText.textContent = `Fetching #${ch.order}...`;
+        
         try {
             const data = await fetchChapterContent(ch.order);
             if (!downloadState.chapters.some(c => c.order === data.order)) {
                 downloadState.chapters.push(data);
                 updateProgressUI();
             }
+            i++; // Only advance on success
         } catch (err) {
-            if (progressText) progressText.textContent = `Error at #${ch.order}`;
-            stopDownload(); alert(`Failed chapter ${ch.order}: ${err.message}`); break;
+            if (err.code === "TURNSTILE_REQUIRED") {
+                // Pause and prompt
+                isDownloading = false;
+                updateProgressUI();
+                if (progressText) progressText.textContent = `⏸ Paused at #${ch.order} — verification needed`;
+                
+                const shouldContinue = await showTurnstilePrompt();
+                
+                if (shouldContinue) {
+                    isDownloading = true;
+                    stopRequested = false;
+                    updateProgressUI();
+                    // Don't increment i — retry the same chapter
+                } else {
+                    stopDownload();
+                    break;
+                }
+            } else {
+                if (progressText) progressText.textContent = `Error at #${ch.order}`;
+                stopDownload();
+                alert(`Failed chapter ${ch.order}: ${err.message}`);
+                break;
+            }
         }
         await new Promise(r => setTimeout(r, DELAY_MS));
     }
-    if (isDownloading && !stopRequested) { alert(`Download Complete! ${downloadState.chapters.length} chapters.`); isDownloading = false; updateProgressUI(); }
+    if (isDownloading && !stopRequested) {
+        alert(`Download Complete! ${downloadState.chapters.length} chapters.`);
+        isDownloading = false;
+        updateProgressUI();
+    }
 }
 
 // Initialize
@@ -635,6 +718,6 @@ if (rangeInput) {
     });
 }
 
-console.log("🔍 WTR Downloader loaded - NEW API support (content_url flow), full term support, wsrv.nl cover proxy");
+console.log("🔍 WTR Downloader loaded - Turnstile pause-and-prompt enabled, NEW API support, term replacement");
 
 })();
