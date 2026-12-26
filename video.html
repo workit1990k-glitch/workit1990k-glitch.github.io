@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FFmpeg WASM: TS → MP4 & 封面替换</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; }
+    h1 { font-size: 1.4rem; }
+    fieldset { border: 1px solid #ccc; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+    legend { font-weight: 600; padding: 0 6px; }
+    label { display: block; margin: 10px 0 4px; font-size: 0.9rem; color: #333; }
+    input[type="file"] { display: block; margin-bottom: 8px; }
+    button { padding: 8px 16px; font-size: 0.95rem; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #status { margin-top: 12px; font-size: 0.9rem; color: #555; white-space: pre-wrap; }
+    #log { background: #1e1e1e; color: #d4d4d4; padding: 12px; border-radius: 6px; font-size: 0.8rem; max-height: 200px; overflow-y: auto; margin-top: 12px; }
+    video, img { max-width: 100%; margin-top: 10px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>FFmpeg WASM：TS 转 MP4 / 替换封面</h1>
+
+  <fieldset>
+    <legend>1. 加载 FFmpeg 核心</legend>
+    <p style="font-size:0.85rem;color:#666;">首次加载约 30MB WASM 文件，请耐心等待。</p>
+    <button id="loadBtn">加载 FFmpeg</button>
+    <span id="loadStatus" style="margin-left:10px;font-size:0.9rem;"></span>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. TS 转 MP4</legend>
+    <label>选择 .ts 视频文件：</label>
+    <input type="file" id="tsInput" accept=".ts,video/mp2t" />
+    <button id="convertBtn" disabled>开始转码</button>
+    <div id="convertStatus" style="margin-top:8px;font-size:0.9rem;"></div>
+    <video id="mp4Preview" controls style="display:none;"></video>
+    <a id="downloadMp4" style="display:none;margin-top:6px;">下载 MP4</a>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. 替换 MP4 封面（embedded cover）</legend>
+    <label>选择 MP4 视频文件：</label>
+    <input type="file" id="mp4Input" accept=".mp4,video/mp4" />
+    <label>选择封面图片（JPG/PNG）：</label>
+    <input type="file" id="coverInput" accept="image/jpeg,image/png" />
+    <button id="coverBtn" disabled>替换封面</button>
+    <div id="coverStatus" style="margin-top:8px;font-size:0.9rem;"></div>
+    <video id="coverPreview" controls style="display:none;"></video>
+    <a id="downloadCovered" style="display:none;margin-top:6px;">下载带封面的 MP4</a>
+  </fieldset>
+
+  <div id="log"></div>
+
+  <script type="module">
+    import { FFmpeg } from 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js';
+    import { fetchFile } from 'https://unpkg.com/@ffmpeg/util@0.12.2/dist/esm/index.js';
+
+    const ffmpeg = new FFmpeg();
+    let loaded = false;
+
+    const logEl = document.getElementById('log');
+    function log(msg) {
+      logEl.textContent += msg + '\n';
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    ffmpeg.on('log', ({ message }) => log(message));
+
+    // 加载 FFmpeg
+    document.getElementById('loadBtn').onclick = async () => {
+      const btn = document.getElementById('loadBtn');
+      const status = document.getElementById('loadStatus');
+      btn.disabled = true;
+      status.textContent = '加载中...';
+      try {
+        await ffmpeg.load({
+          coreURL: 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.js',
+          wasmURL: 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm',
+        });
+        loaded = true;
+        status.textContent = '✅ 已加载';
+        document.getElementById('convertBtn').disabled = false;
+        document.getElementById('coverBtn').disabled = false;
+        log('FFmpeg 加载完成');
+      } catch (e) {
+        status.textContent = '❌ 加载失败：' + e.message;
+        log('加载错误：' + e.message);
+        btn.disabled = false;
+      }
+    };
+
+    // TS → MP4
+    document.getElementById('convertBtn').onclick = async () => {
+      const file = document.getElementById('tsInput').files[0];
+      if (!file) { alert('请先选择 .ts 文件'); return; }
+
+      const status = document.getElementById('convertStatus');
+      const btn = document.getElementById('convertBtn');
+      btn.disabled = true;
+      status.textContent = '转码中...';
+
+      try {
+        await ffmpeg.writeFile('input.ts', await fetchFile(file));
+        await ffmpeg.exec([
+          '-i', 'input.ts',
+          '-c', 'copy',
+          '-bsf:a', 'aac_adtstoasc',
+          '-movflags', '+faststart',
+          'output.mp4'
+        ]);
+        const data = await ffmpeg.readFile('output.mp4');
+        const blob = new Blob([data.buffer], { type: 'video/mp4' });
+        const url = URL.createObjectURL(blob);
+
+        const video = document.getElementById('mp4Preview');
+        video.src = url;
+        video.style.display = 'block';
+
+        const a = document.getElementById('downloadMp4');
+        a.href = url;
+        a.download = file.name.replace(/\.ts$/i, '.mp4');
+        a.style.display = 'inline-block';
+        a.textContent = '下载 ' + a.download;
+
+        status.textContent = '✅ 转码完成';
+        log('TS → MP4 完成');
+      } catch (e) {
+        status.textContent = '❌ 失败：' + e.message;
+        log('转码错误：' + e.message);
+      } finally {
+        btn.disabled = false;
+        try { await ffmpeg.deleteFile('input.ts'); } catch {}
+        try { await ffmpeg.deleteFile('output.mp4'); } catch {}
+      }
+    };
+
+    // 替换封面
+    document.getElementById('coverBtn').onclick = async () => {
+      const videoFile = document.getElementById('mp4Input').files[0];
+      const coverFile = document.getElementById('coverInput').files[0];
+      if (!videoFile || !coverFile) { alert('请同时选择 MP4 视频和封面图片'); return; }
+
+      const status = document.getElementById('coverStatus');
+      const btn = document.getElementById('coverBtn');
+      btn.disabled = true;
+      status.textContent = '处理中...';
+
+      try {
+        await ffmpeg.writeFile('video.mp4', await fetchFile(videoFile));
+        await ffmpeg.writeFile('cover.jpg', await fetchFile(coverFile));
+
+        // 关键：-map 0 保留原视频所有流，-map 1 加入封面图
+        // -c copy 不重新编码，-disposition:v:1 attached_pic 标记为封面
+        await ffmpeg.exec([
+          '-i', 'video.mp4',
+          '-i', 'cover.jpg',
+          '-map', '0',
+          '-map', '1',
+          '-c', 'copy',
+          '-c:v:1', 'mjpeg',
+          '-disposition:v:1', 'attached_pic',
+          '-movflags', '+faststart',
+          'output_cover.mp4'
+        ]);
+
+        const data = await ffmpeg.readFile('output_cover.mp4');
+        const blob = new Blob([data.buffer], { type: 'video/mp4' });
+        const url = URL.createObjectURL(blob);
+
+        const video = document.getElementById('coverPreview');
+        video.src = url;
+        video.style.display = 'block';
+
+        const a = document.getElementById('downloadCovered');
+        a.href = url;
+        a.download = 'covered_' + videoFile.name;
+        a.style.display = 'inline-block';
+        a.textContent = '下载 ' + a.download;
+
+        status.textContent = '✅ 封面已嵌入';
+        log('封面替换完成');
+      } catch (e) {
+        status.textContent = '❌ 失败：' + e.message;
+        log('封面错误：' + e.message);
+      } finally {
+        btn.disabled = false;
+        try { await ffmpeg.deleteFile('video.mp4'); } catch {}
+        try { await ffmpeg.deleteFile('cover.jpg'); } catch {}
+        try { await ffmpeg.deleteFile('output_cover.mp4'); } catch {}
+      }
+    };
+  </script>
+</body>
+</html>
