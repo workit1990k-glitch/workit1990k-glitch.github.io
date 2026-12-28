@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movies · LocalStorage</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: auto;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        div#contentInput {
+            width: 100%;
+            max-height: 150px;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            overflow: auto;
+            background: white;
+            font-family: inherit;
+            font-size: inherit;
+            line-height: 1.4;
+        }
+        div#contentInput:empty:before {
+            content: attr(placeholder);
+            color: #999;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        button.readLaterItem {
+            color: black;
+        }
+        .action-btn {
+            padding: 6px 12px;
+            font-size: 13px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            margin-left: 6px;
+            color: white;
+        }
+        .edit-btn {
+            background-color: #2196F3;
+        }
+        .edit-btn:hover {
+            background-color: #0b7dda;
+        }
+        .delete-btn {
+            background-color: #f44336;
+        }
+        .delete-btn:hover {
+            background-color: #da190b;
+        }
+        #message {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background-color: #dff0d8;
+            color: #3c763d;
+            border: 1px solid #d6e9c6;
+        }
+        .error {
+            background-color: #f2dede;
+            color: #a94442;
+            border: 1px solid #ebccd1;
+        }
+        .processing {
+            color: #31708f;
+            background-color: #d9edf7;
+            border-color: #bce8f1;
+        }
+        .item-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .item-row .readLaterItem {
+            flex: 1;
+            margin: 0;
+            text-align: left;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: white;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+        }
+        .item-row .readLaterItem .japt-line {
+            font-weight: bold;
+            margin-bottom: 2px;
+        }
+        .item-row .readLaterItem .movies-line {
+            color: #555;
+            font-size: 13px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 100%;
+        }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+            align-items: center;
+        }
+        .toolbar button {
+            font-size: 14px;
+            padding: 8px 14px;
+        }
+        #syncStatus {
+            font-size: 13px;
+            color: #666;
+            margin-left: 8px;
+        }
+        .token-section {
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .token-section label {
+            font-size: 13px;
+            color: #333;
+            margin-bottom: 6px;
+        }
+        .token-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .token-row input {
+            flex: 1;
+            font-family: monospace;
+            font-size: 13px;
+        }
+        .token-row button {
+            font-size: 13px;
+            padding: 6px 10px;
+            background-color: #607D8B;
+        }
+        .token-row button:hover {
+            background-color: #455A64;
+        }
+        .token-hint {
+            font-size: 11px;
+            color: #888;
+            margin-top: 4px;
+        }
+        #tokenStatus {
+            font-size: 12px;
+            color: #4CAF50;
+            margin-left: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Movies</h1>
+    <div class="form-group">
+        <label for="titleInput">JapT:</label>
+        <input type="text" id="titleInput" placeholder="Auto-named (JapT1, JapT2...)" required>
+    </div>
+    <div class="form-group">
+        <label for="contentInput">Movies:</label>
+        <div id="contentInput" contenteditable="true"
+             placeholder="Enter the content..."></div>
+    </div>
+    <button id="saveButton">Save</button>
+    <button id="cancelEditButton" style="display: none; background-color: #777;">Cancel Edit</button>
+
+    <div id="message"></div>
+    <hr>
+    <h2>Movies List</h2>
+
+    <!-- GitHub Token Section -->
+    <div class="token-section" id="tokenSection">
+        <label for="tokenInput">🔑 GitHub Personal Access Token (repo scope):</label>
+        <div class="token-row">
+            <input type="password" id="tokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+            <button id="toggleTokenVisibility" type="button">👁 Show</button>
+            <button id="clearTokenButton" type="button" style="background-color: #f44336;">✕ Clear</button>
+            <span id="tokenStatus"></span>
+        </div>
+        <div class="token-hint">Token is kept in memory only — never saved to disk. Required for Save JSON to GitHub.</div>
+    </div>
+
+    <div class="toolbar">
+        <button id="saveJsonButton" style="background-color: #ff9800;">💾 Save to GitHub</button>
+        <button id="loadJsonButton" style="background-color: #2196F3;">📂 Load from GitHub</button>
+        <span id="syncStatus"></span>
+    </div>
+    <div id="readLaterList" style="margin-top: 20px;"></div>
+
+    <!-- JSZip for building the ZIP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM elements
+            const titleInput = document.getElementById('titleInput');
+            const contentInput = document.getElementById('contentInput');
+            const saveButton = document.getElementById('saveButton');
+            const cancelEditButton = document.getElementById('cancelEditButton');
+            const messageDiv = document.getElementById('message');
+            const syncStatus = document.getElementById('syncStatus');
+
+            // Token elements
+            const tokenInput = document.getElementById('tokenInput');
+            const toggleTokenVisibility = document.getElementById('toggleTokenVisibility');
+            const clearTokenButton = document.getElementById('clearTokenButton');
+            const tokenStatus = document.getElementById('tokenStatus');
+
+            const STORAGE_KEY = 'moviesItems';
+            let editingId = null;
+            let githubToken = ''; // kept in memory only
+
+            // ---------- Token UI ----------
+            tokenInput.addEventListener('input', () => {
+                githubToken = tokenInput.value.trim();
+                if (githubToken) {
+                    tokenStatus.textContent = '✓ token set';
+                    tokenStatus.style.color = '#4CAF50';
+                } else {
+                    tokenStatus.textContent = '';
+                }
+            });
+
+            toggleTokenVisibility.addEventListener('click', () => {
+                if (tokenInput.type === 'password') {
+                    tokenInput.type = 'text';
+                    toggleTokenVisibility.textContent = '🙈 Hide';
+                } else {
+                    tokenInput.type = 'password';
+                    toggleTokenVisibility.textContent = '👁 Show';
+                }
+            });
+
+            clearTokenButton.addEventListener('click', () => {
+                tokenInput.value = '';
+                githubToken = '';
+                tokenStatus.textContent = '';
+                tokenInput.type = 'password';
+                toggleTokenVisibility.textContent = '👁 Show';
+            });
+
+            // ---------- Storage helpers ----------
+            function getStoredItems() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return [];
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    console.error('Failed to parse localStorage data', e);
+                    return [];
+                }
+            }
+
+            function setStoredItems(items) {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            }
+
+            // ---------- Auto-name JapT: find next number ----------
+            function nextJapTNumber() {
+                const items = getStoredItems();
+                let max = 0;
+                items.forEach(item => {
+                    const m = /^JapT(\d+)$/.exec((item.title || '').trim());
+                    if (m) {
+                        const n = parseInt(m[1], 10);
+                        if (n > max) max = n;
+                    }
+                });
+                return max + 1;
+            }
+
+            // ---------- Save / Update ----------
+            saveButton.addEventListener('click', () => {
+                let title = titleInput.value.trim();
+                const content = contentInput.innerText.trim();
+
+                if (!title) {
+                    // Auto-name
+                    if (editingId) {
+                        // keep existing name if editing
+                        const items = getStoredItems();
+                        const existing = items.find(i => i.id === editingId);
+                        title = existing ? existing.title : `JapT${nextJapTNumber()}`;
+                    } else {
+                        title = `JapT${nextJapTNumber()}`;
+                    }
+                    titleInput.value = title;
+                }
+
+                saveButton.disabled = true;
+                showMessage(editingId ? 'Updating...' : 'Saving...', 'processing');
+
+                try {
+                    const items = getStoredItems();
+
+                    if (editingId) {
+                        const index = items.findIndex(i => i.id === editingId);
+                        if (index === -1) throw new Error('Item not found for editing.');
+
+                        items[index] = {
+                            ...items[index],
+                            title,
+                            content,
+                            updatedAt: new Date().toISOString()
+                        };
+                        setStoredItems(items);
+                        showMessage(`Updated "${title}".`, 'success');
+                        exitEditMode();
+                    } else {
+                        const newItem = {
+                            id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+                            title,
+                            content,
+                            savedAt: new Date().toISOString()
+                        };
+                        items.push(newItem);
+                        setStoredItems(items);
+                        showMessage(`Saved "${title}".`, 'success');
+                    }
+
+                    // Clear form
+                    titleInput.value = '';
+                    contentInput.innerText = '';
+
+                    // Refresh list
+                    originalItems = getStoredItems();
+                    renderList();
+                } catch (error) {
+                    console.error('Error saving:', error);
+                    showMessage(`Error: ${error.message}`, 'error');
+                } finally {
+                    saveButton.disabled = false;
+                }
+            });
+
+            // ---------- Cancel edit ----------
+            cancelEditButton.addEventListener('click', () => {
+                exitEditMode();
+                showMessage('Edit cancelled.', 'processing');
+            });
+
+            function enterEditMode(item) {
+                editingId = item.id;
+                titleInput.value = item.title || '';
+                contentInput.innerText = item.content || '';
+
+                saveButton.textContent = 'Update';
+                cancelEditButton.style.display = 'inline-block';
+
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            function exitEditMode() {
+                editingId = null;
+                titleInput.value = '';
+                contentInput.innerText = '';
+                saveButton.textContent = 'Save';
+                cancelEditButton.style.display = 'none';
+            }
+
+            function showMessage(text, type) {
+                messageDiv.textContent = text;
+                messageDiv.className = '';
+                if (type) messageDiv.classList.add(type);
+                messageDiv.style.display = text ? 'block' : 'none';
+            }
+
+            // ========== LIST UI ==========
+            const readLaterList = document.getElementById('readLaterList');
+            const saveJsonButton = document.getElementById('saveJsonButton');
+            const loadJsonButton = document.getElementById('loadJsonButton');
+
+            let originalItems = [];
+
+            function escapeHtml(str) {
+                if (!str) return '';
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function renderList() {
+                const displayedItems = [...originalItems];
+
+                if (displayedItems.length === 0) {
+                    readLaterList.innerHTML = '<p>No items saved yet.</p>';
+                    return;
+                }
+
+                const listHtml = displayedItems.map(item => {
+                    return `
+                        <div class="item-row" data-item-id="${item.id}">
+                            <button class="readLaterItem" type="button">
+                                <span class="japt-line">${escapeHtml(item.title) || '(No title)'}</span>
+                                <span class="movies-line">${escapeHtml(item.content) || '(No content)'}</span>
+                            </button>
+                            <button class="action-btn edit-btn" data-action="edit" data-item-id="${item.id}">Edit</button>
+                            <button class="action-btn delete-btn" data-action="delete" data-item-id="${item.id}">Delete</button>
+                        </div>`;
+                }).join('');
+
+                readLaterList.innerHTML = listHtml;
+
+                document.querySelectorAll('[data-action="edit"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.getAttribute('data-item-id');
+                        const item = originalItems.find(i => i.id === id);
+                        if (item) enterEditMode(item);
+                    });
+                });
+
+                document.querySelectorAll('[data-action="delete"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.getAttribute('data-item-id');
+                        deleteItem(id);
+                    });
+                });
+            }
+
+            function deleteItem(id) {
+                const item = originalItems.find(i => i.id === id);
+                if (!item) return;
+
+                const confirmed = confirm(`Delete "${item.title}"? This cannot be undone.`);
+                if (!confirmed) return;
+
+                try {
+                    if (editingId === id) exitEditMode();
+
+                    const items = getStoredItems();
+                    const filtered = items.filter(i => i.id !== id);
+                    setStoredItems(filtered);
+
+                    originalItems = filtered;
+
+                    if (originalItems.length === 0) {
+                        readLaterList.innerHTML = '<p>No items saved yet.</p>';
+                    } else {
+                        renderList();
+                    }
+                    showMessage(`Deleted "${item.title}".`, 'success');
+                } catch (error) {
+                    console.error('Delete failed:', error);
+                    showMessage(`Error deleting: ${error.message}`, 'error');
+                }
+            }
+
+            // Auto load on startup
+            originalItems = getStoredItems();
+            renderList();
+
+            // ============================================================
+            // JSON SAVE / LOAD TO GITHUB (password protected ZIP)
+            // ============================================================
+            const GITHUB_USER = 'workit1990k-glitch';
+            const GITHUB_REPO = 'notes';
+            const GITHUB_BRANCH = 'main';
+            const ZIP_PASSWORD = 'F5dkSfC';
+            const ZIP_FILENAME = 'titles.zip';
+
+            function getGitHubRawUrl() {
+                return `https://raw.githubusercontent.com/${GITHUB_USER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${ZIP_FILENAME}`;
+            }
+
+            function getGitHubApiUrl() {
+                return `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${ZIP_FILENAME}`;
+            }
+
+            // Encrypt JSON string with AES-GCM using password-derived key
+            async function encryptJson(jsonStr, password) {
+                const enc = new TextEncoder();
+                const salt = crypto.getRandomValues(new Uint8Array(16));
+                const iv = crypto.getRandomValues(new Uint8Array(12));
+
+                const keyMaterial = await crypto.subtle.importKey(
+                    'raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveKey']
+                );
+
+                const key = await crypto.subtle.deriveKey(
+                    {
+                        name: 'PBKDF2',
+                        salt: salt,
+                        iterations: 100000,
+                        hash: 'SHA-256'
+                    },
+                    keyMaterial,
+                    { name: 'AES-GCM', length: 256 },
+                    false,
+                    ['encrypt']
+                );
+
+                const encrypted = await crypto.subtle.encrypt(
+                    { name: 'AES-GCM', iv: iv },
+                    key,
+                    enc.encode(jsonStr)
+                );
+
+                // Format: salt(16) + iv(12) + ciphertext
+                const result = new Uint8Array(salt.length + iv.length + encrypted.byteLength);
+                result.set(salt, 0);
+                result.set(iv, salt.length);
+                result.set(new Uint8Array(encrypted), salt.length + iv.length);
+                return result;
+            }
+
+            // Decrypt with AES-GCM
+            async function decryptJson(encryptedData, password) {
+                const enc = new TextEncoder();
+                const dec = new TextDecoder();
+
+                if (encryptedData.length < 28) throw new Error('Invalid encrypted data');
+
+                const salt = encryptedData.slice(0, 16);
+                const iv = encryptedData.slice(16, 28);
+                const ciphertext = encryptedData.slice(28);
+
+                const keyMaterial = await crypto.subtle.importKey(
+                    'raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveKey']
+                );
+
+                const key = await crypto.subtle.deriveKey(
+                    {
+                        name: 'PBKDF2',
+                        salt: salt,
+                        iterations: 100000,
+                        hash: 'SHA-256'
+                    },
+                    keyMaterial,
+                    { name: 'AES-GCM', length: 256 },
+                    false,
+                    ['decrypt']
+                );
+
+                const decrypted = await crypto.subtle.decrypt(
+                    { name: 'AES-GCM', iv: iv },
+                    key,
+                    ciphertext
+                );
+
+                return dec.decode(decrypted);
+            }
+
+            // Save JSON to GitHub as password-protected ZIP
+            saveJsonButton.addEventListener('click', async () => {
+                if (!githubToken) {
+                    showMessage('Please enter your GitHub token in the field above.', 'error');
+                    tokenInput.focus();
+                    return;
+                }
+
+                saveJsonButton.disabled = true;
+                syncStatus.textContent = 'Encrypting & uploading...';
+                showMessage('Preparing JSON and uploading to GitHub...', 'processing');
+
+                try {
+                    const items = getStoredItems();
+                    const jsonStr = JSON.stringify(items, null, 2);
+
+                    // Encrypt JSON with password
+                    const encryptedBytes = await encryptJson(jsonStr, ZIP_PASSWORD);
+
+                    // Create ZIP containing the encrypted file
+                    const zip = new JSZip();
+                    zip.file('notes.json.enc', encryptedBytes);
+                    const zipBlob = await zip.generateAsync({
+                        type: 'blob',
+                        compression: 'DEFLATE'
+                    });
+
+                    // Convert blob to base64 for GitHub API
+                    const reader = new FileReader();
+                    const base64Promise = new Promise((resolve, reject) => {
+                        reader.onload = () => resolve(reader.result.split(',')[1]);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(zipBlob);
+                    });
+                    const base64Content = await base64Promise;
+
+                    // Get current file SHA if it exists
+                    let sha = null;
+                    try {
+                        const getRes = await fetch(getGitHubApiUrl(), {
+                            headers: {
+                                'Authorization': `token ${githubToken}`,
+                                'Accept': 'application/vnd.github.v3+json'
+                            }
+                        });
+                        if (getRes.ok) {
+                            const data = await getRes.json();
+                            sha = data.sha;
+                        }
+                    } catch (e) {
+                        // File doesn't exist, will create new
+                    }
+
+                    // Upload to GitHub
+                    const body = {
+                        message: `Update ${ZIP_FILENAME} (${new Date().toISOString()})`,
+                        content: base64Content,
+                        branch: GITHUB_BRANCH
+                    };
+                    if (sha) body.sha = sha;
+
+                    const putRes = await fetch(getGitHubApiUrl(), {
+                        method: 'PUT',
+                        headers: {
+                            'Authorization': `token ${githubToken}`,
+                            'Accept': 'application/vnd.github.v3+json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(body)
+                    });
+
+                    if (!putRes.ok) {
+                        const errData = await putRes.json().catch(() => ({}));
+                        throw new Error(errData.message || `GitHub API error: ${putRes.status}`);
+                    }
+
+                    syncStatus.textContent = `Saved at ${new Date().toLocaleTimeString()}`;
+                    showMessage(`✅ Saved ${items.length} items to GitHub (${ZIP_FILENAME}).`, 'success');
+                } catch (err) {
+                    console.error('Save to GitHub failed:', err);
+                    syncStatus.textContent = 'Save failed';
+                    showMessage(`Save error: ${err.message}`, 'error');
+                } finally {
+                    saveJsonButton.disabled = false;
+                }
+            });
+
+            // Load JSON from GitHub (password-protected ZIP)
+            loadJsonButton.addEventListener('click', async () => {
+                if (!confirm(`Load ${ZIP_FILENAME} from GitHub and replace local data? This cannot be undone.`)) return;
+
+                loadJsonButton.disabled = true;
+                syncStatus.textContent = 'Downloading & decrypting...';
+                showMessage(`Fetching ${ZIP_FILENAME} from GitHub...`, 'processing');
+
+                try {
+                    // Fetch the raw ZIP file from GitHub
+                    const response = await fetch(getGitHubRawUrl() + '?t=' + Date.now());
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch ZIP: ${response.status} ${response.statusText}`);
+                    }
+
+                    const zipBlob = await response.blob();
+
+                    // Unzip with JSZip
+                    const zip = await JSZip.loadAsync(zipBlob);
+                    const encFile = zip.file('notes.json.enc');
+                    if (!encFile) {
+                        throw new Error('notes.json.enc not found inside the ZIP.');
+                    }
+
+                    const encBytes = await encFile.async('uint8array');
+
+                    // Decrypt with password
+                    const jsonStr = await decryptJson(encBytes, ZIP_PASSWORD);
+
+                    // Parse and validate
+                    const parsed = JSON.parse(jsonStr);
+                    if (!Array.isArray(parsed)) {
+                        throw new Error('Decrypted data is not a valid array.');
+                    }
+
+                    // Replace localStorage
+                    setStoredItems(parsed);
+                    originalItems = parsed;
+
+                    // Refresh UI
+                    if (parsed.length > 0) {
+                        renderList();
+                    } else {
+                        readLaterList.innerHTML = '<p>No items saved yet.</p>';
+                    }
+
+                    syncStatus.textContent = `Loaded at ${new Date().toLocaleTimeString()}`;
+                    showMessage(`✅ Loaded ${parsed.length} items from GitHub.`, 'success');
+                } catch (err) {
+                    console.error('Load from GitHub failed:', err);
+                    syncStatus.textContent = 'Load failed';
+                    showMessage(`Load error: ${err.message}`, 'error');
+                } finally {
+                    loadJsonButton.disabled = false;
+                }
+            });
+        });
+    </script>
+</body>
+</html>
