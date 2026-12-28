@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Movies · LocalStorage</title>
+    <title>Movies · LocalStorage + Search</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -190,6 +190,52 @@
             color: #4CAF50;
             margin-left: 6px;
         }
+        /* Search styles */
+        .search-container {
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .search-container input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 20px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-container input:focus {
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
+        }
+        .search-container .clear-search {
+            background: none;
+            border: none;
+            color: #999;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 0 8px;
+            display: none;
+        }
+        .search-container .clear-search:hover {
+            color: #333;
+        }
+        .search-container .clear-search.visible {
+            display: inline-block;
+        }
+        .search-info {
+            font-size: 12px;
+            color: #666;
+            margin-left: 6px;
+            white-space: nowrap;
+        }
+        .empty-search {
+            text-align: center;
+            color: #999;
+            padding: 20px;
+        }
     </style>
 </head>
 <body>
@@ -228,6 +274,14 @@
         <button id="loadJsonButton" style="background-color: #2196F3;">📂 Load from GitHub</button>
         <span id="syncStatus"></span>
     </div>
+
+    <!-- Search Window -->
+    <div class="search-container">
+        <input type="text" id="searchInput" placeholder="🔍 Search movies (title or content)..." autocomplete="off">
+        <button class="clear-search" id="clearSearchBtn" title="Clear search">✕</button>
+        <span class="search-info" id="searchInfo"></span>
+    </div>
+
     <div id="readLaterList" style="margin-top: 20px;"></div>
 
     <!-- JSZip for building the ZIP -->
@@ -249,9 +303,15 @@
             const clearTokenButton = document.getElementById('clearTokenButton');
             const tokenStatus = document.getElementById('tokenStatus');
 
+            // Search elements
+            const searchInput = document.getElementById('searchInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            const searchInfo = document.getElementById('searchInfo');
+
             const STORAGE_KEY = 'moviesItems';
             let editingId = null;
             let githubToken = ''; // kept in memory only
+            let currentSearchTerm = '';
 
             // ---------- Token UI ----------
             tokenInput.addEventListener('input', () => {
@@ -280,6 +340,40 @@
                 tokenStatus.textContent = '';
                 tokenInput.type = 'password';
                 toggleTokenVisibility.textContent = '👁 Show';
+            });
+
+            // ---------- Search ----------
+            function filterItems(items, searchTerm) {
+                if (!searchTerm || !searchTerm.trim()) return items;
+                const term = searchTerm.trim().toLowerCase();
+                return items.filter(item => {
+                    const title = (item.title || '').toLowerCase();
+                    const content = (item.content || '').toLowerCase();
+                    return title.includes(term) || content.includes(term);
+                });
+            }
+
+            function updateSearchInfo(displayedCount, totalCount) {
+                if (currentSearchTerm && currentSearchTerm.trim()) {
+                    searchInfo.textContent = `Showing ${displayedCount} of ${totalCount} items`;
+                } else {
+                    searchInfo.textContent = '';
+                }
+            }
+
+            searchInput.addEventListener('input', () => {
+                currentSearchTerm = searchInput.value;
+                clearSearchBtn.classList.toggle('visible', currentSearchTerm.length > 0);
+                renderList();
+            });
+
+            clearSearchBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                currentSearchTerm = '';
+                clearSearchBtn.classList.remove('visible');
+                searchInfo.textContent = '';
+                renderList();
+                searchInput.focus();
             });
 
             // ---------- Storage helpers ----------
@@ -313,84 +407,84 @@
                 return max + 1;
             }
 
-         // ---------- Path helper: keep only the file name ----------
-// ---------- Path helper: keep only file name, per line ----------
-function stripPathToFilename(text) {
-    if (!text) return '';
-    return text
-        .split(/\r?\n/)
-        .map(line => {
-            let s = line.trim();
-            if (!s) return '';
-            s = s.replace(/\\/g, '/');
-            const idx = s.lastIndexOf('/');
-            if (idx !== -1) s = s.slice(idx + 1);
-            return s.trim();
-        })
-        .filter(Boolean)
-        .join('\n');
-}
+            // ---------- Path helper: keep only file name, per line ----------
+            function stripPathToFilename(text) {
+                if (!text) return '';
+                return text
+                    .split(/\r?\n/)
+                    .map(line => {
+                        let s = line.trim();
+                        if (!s) return '';
+                        s = s.replace(/\\/g, '/');
+                        const idx = s.lastIndexOf('/');
+                        if (idx !== -1) s = s.slice(idx + 1);
+                        s = s.replace(/^["']+|["']+$/g, '').trim();
+                        return s;
+                    })
+                    .filter(Boolean)
+                    .join('\n');
+            }
 
-// ---------- Save / Update ----------
-saveButton.addEventListener('click', () => {
-    let title = titleInput.value.trim();
-const content = stripPathToFilename(contentInput.innerText.trim());
-    if (!title) {
-        if (editingId) {
-            const items = getStoredItems();
-            const existing = items.find(i => i.id === editingId);
-            title = existing ? existing.title : `JapT${nextJapTNumber()}`;
-        } else {
-            title = `JapT${nextJapTNumber()}`;
-        }
-        titleInput.value = title;
-    }
+            // ---------- Save / Update ----------
+            saveButton.addEventListener('click', () => {
+                let title = titleInput.value.trim();
+                const content = stripPathToFilename(contentInput.innerText.trim());
+                if (!title) {
+                    if (editingId) {
+                        const items = getStoredItems();
+                        const existing = items.find(i => i.id === editingId);
+                        title = existing ? existing.title : `JapT${nextJapTNumber()}`;
+                    } else {
+                        title = `JapT${nextJapTNumber()}`;
+                    }
+                    titleInput.value = title;
+                }
 
-    saveButton.disabled = true;
-    showMessage(editingId ? 'Updating...' : 'Saving...', 'processing');
+                saveButton.disabled = true;
+                showMessage(editingId ? 'Updating...' : 'Saving...', 'processing');
 
-    try {
-        const items = getStoredItems();
+                try {
+                    const items = getStoredItems();
 
-        if (editingId) {
-            const index = items.findIndex(i => i.id === editingId);
-            if (index === -1) throw new Error('Item not found for editing.');
+                    if (editingId) {
+                        const index = items.findIndex(i => i.id === editingId);
+                        if (index === -1) throw new Error('Item not found for editing.');
 
-            items[index] = {
-                ...items[index],
-                title,
-                content,
-                updatedAt: new Date().toISOString()
-            };
-            setStoredItems(items);
-            showMessage(`Updated "${title}".`, 'success');
-            exitEditMode();
-        } else {
-            const newItem = {
-                id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
-                title,
-                content,
-                savedAt: new Date().toISOString()
-            };
-            items.push(newItem);
-            setStoredItems(items);
-            showMessage(`Saved "${title}".`, 'success');
-        }
+                        items[index] = {
+                            ...items[index],
+                            title,
+                            content,
+                            updatedAt: new Date().toISOString()
+                        };
+                        setStoredItems(items);
+                        showMessage(`Updated "${title}".`, 'success');
+                        exitEditMode();
+                    } else {
+                        const newItem = {
+                            id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+                            title,
+                            content,
+                            savedAt: new Date().toISOString()
+                        };
+                        items.push(newItem);
+                        setStoredItems(items);
+                        showMessage(`Saved "${title}".`, 'success');
+                    }
 
-        // Clear form
-        titleInput.value = '';
-        contentInput.innerText = '';
+                    // Clear form
+                    titleInput.value = '';
+                    contentInput.innerText = '';
 
-        // Refresh list
-        originalItems = getStoredItems();
-        renderList();
-    } catch (error) {
-        console.error('Error saving:', error);
-        showMessage(`Error: ${error.message}`, 'error');
-    } finally {
-        saveButton.disabled = false;
-    }
-});
+                    // Refresh list
+                    originalItems = getStoredItems();
+                    renderList();
+                } catch (error) {
+                    console.error('Error saving:', error);
+                    showMessage(`Error: ${error.message}`, 'error');
+                } finally {
+                    saveButton.disabled = false;
+                }
+            });
 
             // ---------- Cancel edit ----------
             cancelEditButton.addEventListener('click', () => {
@@ -442,10 +536,20 @@ const content = stripPathToFilename(contentInput.innerText.trim());
             }
 
             function renderList() {
-                const displayedItems = [...originalItems];
+                const allItems = [...originalItems];
+                const filteredItems = filterItems(allItems, currentSearchTerm);
+                const displayedItems = filteredItems;
+
+                // Update search info
+                updateSearchInfo(displayedItems.length, allItems.length);
+
+                if (allItems.length === 0) {
+                    readLaterList.innerHTML = '<p>No items saved yet.</p>';
+                    return;
+                }
 
                 if (displayedItems.length === 0) {
-                    readLaterList.innerHTML = '<p>No items saved yet.</p>';
+                    readLaterList.innerHTML = `<div class="empty-search">🔍 No movies match "${escapeHtml(currentSearchTerm)}"</div>`;
                     return;
                 }
 
@@ -494,12 +598,8 @@ const content = stripPathToFilename(contentInput.innerText.trim());
                     setStoredItems(filtered);
 
                     originalItems = filtered;
+                    renderList();
 
-                    if (originalItems.length === 0) {
-                        readLaterList.innerHTML = '<p>No items saved yet.</p>';
-                    } else {
-                        renderList();
-                    }
                     showMessage(`Deleted "${item.title}".`, 'success');
                 } catch (error) {
                     console.error('Delete failed:', error);
@@ -557,7 +657,6 @@ const content = stripPathToFilename(contentInput.innerText.trim());
                     enc.encode(jsonStr)
                 );
 
-                // Format: salt(16) + iv(12) + ciphertext
                 const result = new Uint8Array(salt.length + iv.length + encrypted.byteLength);
                 result.set(salt, 0);
                 result.set(iv, salt.length);
@@ -618,10 +717,8 @@ const content = stripPathToFilename(contentInput.innerText.trim());
                     const items = getStoredItems();
                     const jsonStr = JSON.stringify(items, null, 2);
 
-                    // Encrypt JSON with password
                     const encryptedBytes = await encryptJson(jsonStr, ZIP_PASSWORD);
 
-                    // Create ZIP containing the encrypted file
                     const zip = new JSZip();
                     zip.file('notes.json.enc', encryptedBytes);
                     const zipBlob = await zip.generateAsync({
@@ -629,7 +726,6 @@ const content = stripPathToFilename(contentInput.innerText.trim());
                         compression: 'DEFLATE'
                     });
 
-                    // Convert blob to base64 for GitHub API
                     const reader = new FileReader();
                     const base64Promise = new Promise((resolve, reject) => {
                         reader.onload = () => resolve(reader.result.split(',')[1]);
@@ -638,7 +734,6 @@ const content = stripPathToFilename(contentInput.innerText.trim());
                     });
                     const base64Content = await base64Promise;
 
-                    // Get current file SHA if it exists
                     let sha = null;
                     try {
                         const getRes = await fetch(getGitHubApiUrl(), {
@@ -655,7 +750,6 @@ const content = stripPathToFilename(contentInput.innerText.trim());
                         // File doesn't exist, will create new
                     }
 
-                    // Upload to GitHub
                     const body = {
                         message: `Update ${ZIP_FILENAME} (${new Date().toISOString()})`,
                         content: base64Content,
@@ -698,7 +792,6 @@ const content = stripPathToFilename(contentInput.innerText.trim());
                 showMessage(`Fetching ${ZIP_FILENAME} from GitHub...`, 'processing');
 
                 try {
-                    // Fetch the raw ZIP file from GitHub
                     const response = await fetch(getGitHubRawUrl() + '?t=' + Date.now());
                     if (!response.ok) {
                         throw new Error(`Failed to fetch ZIP: ${response.status} ${response.statusText}`);
@@ -706,7 +799,6 @@ const content = stripPathToFilename(contentInput.innerText.trim());
 
                     const zipBlob = await response.blob();
 
-                    // Unzip with JSZip
                     const zip = await JSZip.loadAsync(zipBlob);
                     const encFile = zip.file('notes.json.enc');
                     if (!encFile) {
@@ -715,25 +807,16 @@ const content = stripPathToFilename(contentInput.innerText.trim());
 
                     const encBytes = await encFile.async('uint8array');
 
-                    // Decrypt with password
                     const jsonStr = await decryptJson(encBytes, ZIP_PASSWORD);
 
-                    // Parse and validate
                     const parsed = JSON.parse(jsonStr);
                     if (!Array.isArray(parsed)) {
                         throw new Error('Decrypted data is not a valid array.');
                     }
 
-                    // Replace localStorage
                     setStoredItems(parsed);
                     originalItems = parsed;
-
-                    // Refresh UI
-                    if (parsed.length > 0) {
-                        renderList();
-                    } else {
-                        readLaterList.innerHTML = '<p>No items saved yet.</p>';
-                    }
+                    renderList();
 
                     syncStatus.textContent = `Loaded at ${new Date().toLocaleTimeString()}`;
                     showMessage(`✅ Loaded ${parsed.length} items from GitHub.`, 'success');
