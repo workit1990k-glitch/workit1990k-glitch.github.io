@@ -314,21 +314,27 @@
             }
 
          // ---------- Path helper: keep only the file name ----------
+// ---------- Path helper: keep only file name, per line ----------
 function stripPathToFilename(text) {
     if (!text) return '';
-    // Normalize slashes
-    let s = text.replace(/\\/g, '/');
-    // Take last segment after final slash
-    const idx = s.lastIndexOf('/');
-    if (idx !== -1) s = s.slice(idx + 1);
-    return s.trim();
+    return text
+        .split(/\r?\n/)
+        .map(line => {
+            let s = line.trim();
+            if (!s) return '';
+            s = s.replace(/\\/g, '/');
+            const idx = s.lastIndexOf('/');
+            if (idx !== -1) s = s.slice(idx + 1);
+            return s.trim();
+        })
+        .filter(Boolean)
+        .join('\n');
 }
 
 // ---------- Save / Update ----------
 saveButton.addEventListener('click', () => {
     let title = titleInput.value.trim();
-    const content = stripPathToFilename(contentInput.innerText.trim());
-
+const content = stripPathToFilename(contentInput.innerText.trim());
     if (!title) {
         if (editingId) {
             const items = getStoredItems();
