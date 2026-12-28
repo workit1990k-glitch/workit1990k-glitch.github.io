@@ -1168,11 +1168,8 @@
                 } finally {
                     btn.disabled = false;
                 }
-            });
-        });
 
-        // ---------- Download all folders & items as a .txt file ----------
-document.getElementById('downloadButton').addEventListener('click', () => {
+                document.getElementById('downloadButton').addEventListener('click', () => {
     const folders = getFolders();
 
     if (folders.length === 0) {
@@ -1214,6 +1211,9 @@ document.getElementById('downloadButton').addEventListener('click', () => {
 
     showMessage(`✅ Downloaded list of ${lines.length} item(s).`, 'success');
 });
+                
+            });
+        });
     </script>
 </body>
 </html>
