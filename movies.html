@@ -3,13 +3,112 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Movies · LocalStorage + Search</title>
+    <title>Movies · Folders + Search</title>
     <style>
+        * {
+            box-sizing: border-box;
+        }
         body {
             font-family: Arial, sans-serif;
             padding: 20px;
-            max-width: 800px;
+            max-width: 900px;
             margin: auto;
+            background: #fafafa;
+        }
+        h1, h2, h3 {
+            margin-top: 0;
+        }
+        .folder-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .folder-card:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .folder-card .folder-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+        .folder-card .folder-stats {
+            font-size: 13px;
+            color: #888;
+            margin-left: 12px;
+        }
+        .folder-card .folder-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .folder-card .folder-actions button {
+            padding: 6px 12px;
+            font-size: 13px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            color: white;
+        }
+        .btn-blue {
+            background-color: #2196F3;
+        }
+        .btn-blue:hover {
+            background-color: #0b7dda;
+        }
+        .btn-red {
+            background-color: #f44336;
+        }
+        .btn-red:hover {
+            background-color: #da190b;
+        }
+        .btn-green {
+            background-color: #4CAF50;
+        }
+        .btn-green:hover {
+            background-color: #45a049;
+        }
+        .btn-orange {
+            background-color: #ff9800;
+        }
+        .btn-orange:hover {
+            background-color: #e68900;
+        }
+        .btn-gray {
+            background-color: #777;
+        }
+        .btn-gray:hover {
+            background-color: #555;
+        }
+        .btn-purple {
+            background-color: #9C27B0;
+        }
+        .btn-purple:hover {
+            background-color: #7B1FA2;
+        }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+        .toolbar button {
+            font-size: 14px;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            color: white;
+        }
+        .toolbar button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
         }
         .form-group {
             margin-bottom: 15px;
@@ -18,49 +117,89 @@
             display: block;
             margin-bottom: 5px;
             font-weight: bold;
+            font-size: 14px;
         }
         input[type="text"], textarea {
             width: 100%;
-            padding: 8px;
-            box-sizing: border-box;
+            padding: 8px 10px;
             border: 1px solid #ccc;
             border-radius: 4px;
+            font-size: 14px;
         }
         div#contentInput {
             width: 100%;
             max-height: 150px;
-            padding: 8px;
-            box-sizing: border-box;
+            padding: 8px 10px;
             border: 1px solid #ccc;
             border-radius: 4px;
             overflow: auto;
             background: white;
             font-family: inherit;
-            font-size: inherit;
+            font-size: 14px;
             line-height: 1.4;
+            min-height: 60px;
         }
         div#contentInput:empty:before {
             content: attr(placeholder);
             color: #999;
         }
-        button {
-            background-color: #4CAF50;
-            color: white;
-            padding: 10px 20px;
-            border: none;
+        #message {
+            margin-top: 16px;
+            padding: 10px 14px;
             border-radius: 4px;
+            font-size: 14px;
+            display: none;
+        }
+        .success {
+            background-color: #dff0d8;
+            color: #3c763d;
+            border: 1px solid #d6e9c6;
+            display: block;
+        }
+        .error {
+            background-color: #f2dede;
+            color: #a94442;
+            border: 1px solid #ebccd1;
+            display: block;
+        }
+        .processing {
+            background-color: #d9edf7;
+            color: #31708f;
+            border: 1px solid #bce8f1;
+            display: block;
+        }
+        .item-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .item-row .readLaterItem {
+            flex: 1;
+            margin: 0;
+            text-align: left;
+            padding: 10px 14px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            background: white;
             cursor: pointer;
-            font-size: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            font-size: 14px;
         }
-        button:hover {
-            background-color: #45a049;
+        .item-row .readLaterItem .japt-line {
+            font-weight: bold;
+            margin-bottom: 2px;
         }
-        button:disabled {
-            background-color: #cccccc;
-            cursor: not-allowed;
-        }
-        button.readLaterItem {
-            color: black;
+        .item-row .readLaterItem .movies-line {
+            color: #555;
+            font-size: 13px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+            white-space: break-spaces;
         }
         .action-btn {
             padding: 6px 12px;
@@ -68,7 +207,6 @@
             border-radius: 4px;
             border: none;
             cursor: pointer;
-            margin-left: 6px;
             color: white;
         }
         .edit-btn {
@@ -83,126 +221,17 @@
         .delete-btn:hover {
             background-color: #da190b;
         }
-        #message {
-            margin-top: 20px;
-            padding: 10px;
-            border-radius: 4px;
-        }
-        .success {
-            background-color: #dff0d8;
-            color: #3c763d;
-            border: 1px solid #d6e9c6;
-        }
-        .error {
-            background-color: #f2dede;
-            color: #a94442;
-            border: 1px solid #ebccd1;
-        }
-        .processing {
-            color: #31708f;
-            background-color: #d9edf7;
-            border-color: #bce8f1;
-        }
-        .item-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 10px;
-        }
-        .item-row .readLaterItem {
-            flex: 1;
-            margin: 0;
-            text-align: left;
-            padding: 10px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            background: white;
-            cursor: pointer;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            justify-content: center;
-        }
-        .item-row .readLaterItem .japt-line {
-            font-weight: bold;
-            margin-bottom: 2px;
-        }
-        .item-row .readLaterItem .movies-line {
-            color: #555;
-            font-size: 13px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 100%;
-                white-space: break-spaces;
-        }
-        .toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 12px;
-            align-items: center;
-        }
-        .toolbar button {
-            font-size: 14px;
-            padding: 8px 14px;
-        }
-        #syncStatus {
-            font-size: 13px;
-            color: #666;
-            margin-left: 8px;
-        }
-        .token-section {
-            background: #f5f5f5;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            padding: 12px;
-            margin-bottom: 12px;
-        }
-        .token-section label {
-            font-size: 13px;
-            color: #333;
-            margin-bottom: 6px;
-        }
-        .token-row {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-        .token-row input {
-            flex: 1;
-            font-family: monospace;
-            font-size: 13px;
-        }
-        .token-row button {
-            font-size: 13px;
-            padding: 6px 10px;
-            background-color: #607D8B;
-        }
-        .token-row button:hover {
-            background-color: #455A64;
-        }
-        .token-hint {
-            font-size: 11px;
-            color: #888;
-            margin-top: 4px;
-        }
-        #tokenStatus {
-            font-size: 12px;
-            color: #4CAF50;
-            margin-left: 6px;
-        }
-        /* Search styles */
         .search-container {
-            margin-bottom: 12px;
+            margin-bottom: 16px;
             display: flex;
             align-items: center;
             gap: 8px;
         }
         .search-container input {
             flex: 1;
-            padding: 8px 12px;
+            padding: 10px 16px;
             border: 1px solid #ccc;
-            border-radius: 20px;
+            border-radius: 24px;
             font-size: 14px;
             outline: none;
             transition: border-color 0.2s;
@@ -235,31 +264,171 @@
         .empty-search {
             text-align: center;
             color: #999;
-            padding: 20px;
+            padding: 30px;
+            font-size: 15px;
+        }
+        .token-section {
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+        }
+        .token-section label {
+            font-size: 13px;
+            color: #333;
+            margin-bottom: 6px;
+        }
+        .token-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .token-row input {
+            flex: 1;
+            font-family: monospace;
+            font-size: 13px;
+            padding: 6px 10px;
+        }
+        .token-row button {
+            font-size: 13px;
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            color: white;
+            background-color: #607D8B;
+        }
+        .token-row button:hover {
+            background-color: #455A64;
+        }
+        .token-hint {
+            font-size: 11px;
+            color: #888;
+            margin-top: 4px;
+        }
+        #tokenStatus {
+            font-size: 12px;
+            color: #4CAF50;
+            margin-left: 6px;
+        }
+        #syncStatus {
+            font-size: 13px;
+            color: #666;
+            margin-left: 8px;
+        }
+        .folder-view-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .folder-view-header h2 {
+            margin: 0;
+            font-size: 22px;
+        }
+        .back-btn {
+            background: #777;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .back-btn:hover {
+            background: #555;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .create-folder-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+        .create-folder-bar input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .create-folder-bar button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            color: white;
+            font-size: 14px;
+            background-color: #4CAF50;
+            white-space: nowrap;
+        }
+        .create-folder-bar button:hover {
+            background-color: #45a049;
+        }
+        hr {
+            border: none;
+            border-top: 1px solid #ddd;
+            margin: 20px 0;
         }
     </style>
 </head>
 <body>
 
-    <h1>Movies</h1>
-    <div class="form-group">
-        <label for="titleInput">JapT:</label>
-        <input type="text" id="titleInput" placeholder="Auto-named (JapT1, JapT2...)" required>
-    </div>
-    <div class="form-group">
-        <label for="contentInput">Movies:</label>
-        <div id="contentInput" contenteditable="true"
-             placeholder="Enter the content..."></div>
-    </div>
-    <button id="saveButton">Save</button>
-    <button id="cancelEditButton" style="display: none; background-color: #777;">Cancel Edit</button>
+    <!-- ==================== FOLDER LIST VIEW ==================== -->
+    <div id="folderListView">
+        <h1>📁 My Folders</h1>
 
-    <div id="message"></div>
-    <hr>
-    <h2>Movies List</h2>
+        <div class="create-folder-bar">
+            <input type="text" id="newFolderNameInput" placeholder="New folder name (e.g., JapM, Action...)" autocomplete="off">
+            <button id="createFolderBtn">+ Create Folder</button>
+        </div>
 
-    <!-- GitHub Token Section -->
-    <div class="token-section" id="tokenSection">
+        <div class="search-container">
+            <input type="text" id="globalSearchInput" placeholder="🔍 Global search across all folders..." autocomplete="off">
+            <button class="clear-search" id="clearGlobalSearchBtn" title="Clear search">✕</button>
+            <span class="search-info" id="globalSearchInfo"></span>
+        </div>
+
+        <div id="folderList"></div>
+    </div>
+
+    <!-- ==================== FOLDER DETAIL VIEW ==================== -->
+    <div id="folderDetailView" class="hidden">
+        <div class="folder-view-header">
+            <button class="back-btn" id="backToFoldersBtn">← Back to Folders</button>
+            <h2 id="currentFolderTitle"></h2>
+        </div>
+
+        <div class="form-group">
+            <label for="titleInput">Title (auto-named if empty):</label>
+            <input type="text" id="titleInput" placeholder="Auto-named (e.g., JapT1, JapT2...)">
+        </div>
+        <div class="form-group">
+            <label for="contentInput">Movies:</label>
+            <div id="contentInput" contenteditable="true" placeholder="Enter the content..."></div>
+        </div>
+        <button id="saveButton" class="btn-green" style="padding:10px 24px;border:none;border-radius:4px;color:white;cursor:pointer;font-size:16px;">Save</button>
+        <button id="cancelEditButton" style="display: none; padding:10px 24px;border:none;border-radius:4px;color:white;cursor:pointer;font-size:16px;background-color:#777;">Cancel Edit</button>
+
+        <div id="message"></div>
+        <hr>
+        <h3>Movies in this folder</h3>
+
+        <div class="search-container">
+            <input type="text" id="folderSearchInput" placeholder="🔍 Search in this folder..." autocomplete="off">
+            <button class="clear-search" id="clearFolderSearchBtn" title="Clear search">✕</button>
+            <span class="search-info" id="folderSearchInfo"></span>
+        </div>
+
+        <div id="folderItemsList" style="margin-top: 12px;"></div>
+    </div>
+
+    <!-- ==================== TOKEN & SYNC SECTION ==================== -->
+    <div class="token-section" id="tokenSection" style="margin-top: 30px;">
         <label for="tokenInput">🔑 GitHub Personal Access Token (repo scope):</label>
         <div class="token-row">
             <input type="password" id="tokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off">
@@ -271,48 +440,78 @@
     </div>
 
     <div class="toolbar">
-        <button id="saveJsonButton" style="background-color: #ff9800;">💾 Save to GitHub</button>
-        <button id="loadJsonButton" style="background-color: #2196F3;">📂 Load from GitHub</button>
+        <button id="saveJsonButton" class="btn-orange">💾 Save to GitHub</button>
+        <button id="loadJsonButton" class="btn-blue">📂 Load from GitHub</button>
         <span id="syncStatus"></span>
     </div>
 
-    <!-- Search Window -->
-    <div class="search-container">
-        <input type="text" id="searchInput" placeholder="🔍 Search movies (title or content)..." autocomplete="off">
-        <button class="clear-search" id="clearSearchBtn" title="Clear search">✕</button>
-        <span class="search-info" id="searchInfo"></span>
-    </div>
-
-    <div id="readLaterList" style="margin-top: 20px;"></div>
-
-    <!-- JSZip for building the ZIP -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            // DOM elements
+            // ---------- DOM refs ----------
+            const folderListView = document.getElementById('folderListView');
+            const folderDetailView = document.getElementById('folderDetailView');
+            const folderListEl = document.getElementById('folderList');
+            const currentFolderTitle = document.getElementById('currentFolderTitle');
+            const backToFoldersBtn = document.getElementById('backToFoldersBtn');
+
+            const newFolderNameInput = document.getElementById('newFolderNameInput');
+            const createFolderBtn = document.getElementById('createFolderBtn');
+
+            const globalSearchInput = document.getElementById('globalSearchInput');
+            const clearGlobalSearchBtn = document.getElementById('clearGlobalSearchBtn');
+            const globalSearchInfo = document.getElementById('globalSearchInfo');
+
             const titleInput = document.getElementById('titleInput');
             const contentInput = document.getElementById('contentInput');
             const saveButton = document.getElementById('saveButton');
             const cancelEditButton = document.getElementById('cancelEditButton');
             const messageDiv = document.getElementById('message');
-            const syncStatus = document.getElementById('syncStatus');
 
-            // Token elements
+            const folderSearchInput = document.getElementById('folderSearchInput');
+            const clearFolderSearchBtn = document.getElementById('clearFolderSearchBtn');
+            const folderSearchInfo = document.getElementById('folderSearchInfo');
+            const folderItemsList = document.getElementById('folderItemsList');
+
             const tokenInput = document.getElementById('tokenInput');
             const toggleTokenVisibility = document.getElementById('toggleTokenVisibility');
             const clearTokenButton = document.getElementById('clearTokenButton');
             const tokenStatus = document.getElementById('tokenStatus');
+            const syncStatus = document.getElementById('syncStatus');
 
-            // Search elements
-            const searchInput = document.getElementById('searchInput');
-            const clearSearchBtn = document.getElementById('clearSearchBtn');
-            const searchInfo = document.getElementById('searchInfo');
-
-            const STORAGE_KEY = 'moviesItems';
+            // ---------- State ----------
+            const STORAGE_KEY = 'moviesFolders_v1';
+            let githubToken = '';
+            let currentFolderId = null;
             let editingId = null;
-            let githubToken = ''; // kept in memory only
-            let currentSearchTerm = '';
+            let currentFolderSearchTerm = '';
+            let currentGlobalSearchTerm = '';
+
+            // ---------- Storage helpers (folders with items) ----------
+            function getFolders() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return [];
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    console.error('Failed to parse folders', e);
+                    return [];
+                }
+            }
+
+            function setFolders(folders) {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(folders));
+            }
+
+            function getFolderById(id) {
+                return getFolders().find(f => f.id === id) || null;
+            }
+
+            function generateId() {
+                return Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+            }
 
             // ---------- Token UI ----------
             tokenInput.addEventListener('input', () => {
@@ -343,62 +542,10 @@
                 toggleTokenVisibility.textContent = '👁 Show';
             });
 
-            // ---------- Search ----------
-            function filterItems(items, searchTerm) {
-                if (!searchTerm || !searchTerm.trim()) return items;
-                const term = searchTerm.trim().toLowerCase();
-                return items.filter(item => {
-                    const title = (item.title || '').toLowerCase();
-                    const content = (item.content || '').toLowerCase();
-                    return title.includes(term) || content.includes(term);
-                });
-            }
-
-            function updateSearchInfo(displayedCount, totalCount) {
-                if (currentSearchTerm && currentSearchTerm.trim()) {
-                    searchInfo.textContent = `Showing ${displayedCount} of ${totalCount} items`;
-                } else {
-                    searchInfo.textContent = '';
-                }
-            }
-
-            searchInput.addEventListener('input', () => {
-                currentSearchTerm = searchInput.value;
-                clearSearchBtn.classList.toggle('visible', currentSearchTerm.length > 0);
-                renderList();
-            });
-
-            clearSearchBtn.addEventListener('click', () => {
-                searchInput.value = '';
-                currentSearchTerm = '';
-                clearSearchBtn.classList.remove('visible');
-                searchInfo.textContent = '';
-                renderList();
-                searchInput.focus();
-            });
-
-            // ---------- Storage helpers ----------
-            function getStoredItems() {
-                try {
-                    const raw = localStorage.getItem(STORAGE_KEY);
-                    if (!raw) return [];
-                    const parsed = JSON.parse(raw);
-                    return Array.isArray(parsed) ? parsed : [];
-                } catch (e) {
-                    console.error('Failed to parse localStorage data', e);
-                    return [];
-                }
-            }
-
-            function setStoredItems(items) {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-            }
-
-            // ---------- Auto-name JapT: find next number ----------
-            function nextJapTNumber() {
-                const items = getStoredItems();
+            // ---------- Auto-name helper (per folder) ----------
+            function nextItemNumber(folder) {
                 let max = 0;
-                items.forEach(item => {
+                (folder.items || []).forEach(item => {
                     const m = /^JapT(\d+)$/.exec((item.title || '').trim());
                     if (m) {
                         const n = parseInt(m[1], 10);
@@ -408,7 +555,7 @@
                 return max + 1;
             }
 
-            // ---------- Path helper: keep only file name, per line ----------
+            // ---------- Strip path to filename ----------
             function stripPathToFilename(text) {
                 if (!text) return '';
                 return text
@@ -426,17 +573,295 @@
                     .join('\n');
             }
 
-            // ---------- Save / Update ----------
+            // ---------- Escape HTML ----------
+            function escapeHtml(str) {
+                if (!str) return '';
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            // ---------- Message ----------
+            function showMessage(text, type) {
+                messageDiv.textContent = text;
+                messageDiv.className = '';
+                if (type) messageDiv.classList.add(type);
+                messageDiv.style.display = text ? 'block' : 'none';
+            }
+
+            // ============================================================
+            // FOLDER LIST VIEW
+            // ============================================================
+            function renderFolderList() {
+                const folders = getFolders();
+                const searchTerm = currentGlobalSearchTerm.trim().toLowerCase();
+
+                if (folders.length === 0) {
+                    folderListEl.innerHTML = '<p style="color:#999;padding:20px;text-align:center;">No folders yet. Create your first folder above!</p>';
+                    globalSearchInfo.textContent = '';
+                    return;
+                }
+
+                // Filter folders and their items for global search
+                const results = [];
+                folders.forEach(folder => {
+                    const items = folder.items || [];
+                    if (!searchTerm) {
+                        results.push({ folder, matchedItems: items, isSearch: false });
+                    } else {
+                        const matchedItems = items.filter(item => {
+                            const title = (item.title || '').toLowerCase();
+                            const content = (item.content || '').toLowerCase();
+                            return title.includes(searchTerm) || content.includes(searchTerm);
+                        });
+                        if (matchedItems.length > 0) {
+                            results.push({ folder, matchedItems, isSearch: true });
+                        }
+                    }
+                });
+
+                if (searchTerm && results.length === 0) {
+                    folderListEl.innerHTML = `<div class="empty-search">🔍 No movies match "${escapeHtml(currentGlobalSearchTerm)}" in any folder</div>`;
+                    globalSearchInfo.textContent = `0 results`;
+                    return;
+                }
+
+                let html = '';
+                results.forEach(({ folder, matchedItems, isSearch }) => {
+                    if (isSearch) {
+                        // Show folder card with matched items listed
+                        html += `
+                            <div class="folder-card" data-folder-id="${folder.id}" style="flex-direction:column;align-items:stretch;cursor:default;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <div>
+                                        <span class="folder-name">📁 ${escapeHtml(folder.name)}</span>
+                                        <span class="folder-stats">${matchedItems.length} match(es)</span>
+                                    </div>
+                                    <div class="folder-actions">
+                                        <button class="btn-blue" onclick="window.__openFolder('${folder.id}')">Open</button>
+                                    </div>
+                                </div>
+                                <div style="margin-top:4px;">
+                                    ${matchedItems.map(item => `
+                                        <div class="item-row" style="margin-bottom:6px;">
+                                            <button class="readLaterItem" type="button" onclick="window.__editItemFromSearch('${folder.id}','${item.id}')">
+                                                <span class="japt-line">${escapeHtml(item.title) || '(No title)'}</span>
+                                                <span class="movies-line">${escapeHtml(item.content) || '(No content)'}</span>
+                                            </button>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>`;
+                    } else {
+                        const itemCount = (folder.items || []).length;
+                        html += `
+                            <div class="folder-card" data-folder-id="${folder.id}">
+                                <div style="display:flex;align-items:center;cursor:pointer;" onclick="window.__openFolder('${folder.id}')">
+                                    <span class="folder-name">📁 ${escapeHtml(folder.name)}</span>
+                                    <span class="folder-stats">${itemCount} item${itemCount !== 1 ? 's' : ''}</span>
+                                </div>
+                                <div class="folder-actions">
+                                    <button class="btn-blue" onclick="event.stopPropagation();window.__openFolder('${folder.id}')">Open</button>
+                                    <button class="btn-red" onclick="event.stopPropagation();window.__deleteFolder('${folder.id}')">Delete</button>
+                                </div>
+                            </div>`;
+                    }
+                });
+
+                folderListEl.innerHTML = html;
+
+                if (searchTerm) {
+                    globalSearchInfo.textContent = `${results.length} folder(s) with matches`;
+                } else {
+                    globalSearchInfo.textContent = '';
+                }
+            }
+
+            // Create folder
+            createFolderBtn.addEventListener('click', () => {
+                const name = newFolderNameInput.value.trim();
+                if (!name) {
+                    alert('Please enter a folder name.');
+                    return;
+                }
+                const folders = getFolders();
+                if (folders.some(f => f.name.toLowerCase() === name.toLowerCase())) {
+                    alert(`Folder "${name}" already exists.`);
+                    return;
+                }
+                const newFolder = {
+                    id: generateId(),
+                    name: name,
+                    items: [],
+                    createdAt: new Date().toISOString()
+                };
+                folders.push(newFolder);
+                setFolders(folders);
+                newFolderNameInput.value = '';
+                renderFolderList();
+                showMessage(`Folder "${name}" created.`, 'success');
+                setTimeout(() => showMessage('', ''), 1500);
+            });
+
+            // Global search
+            globalSearchInput.addEventListener('input', () => {
+                currentGlobalSearchTerm = globalSearchInput.value;
+                clearGlobalSearchBtn.classList.toggle('visible', currentGlobalSearchTerm.length > 0);
+                renderFolderList();
+            });
+
+            clearGlobalSearchBtn.addEventListener('click', () => {
+                globalSearchInput.value = '';
+                currentGlobalSearchTerm = '';
+                clearGlobalSearchBtn.classList.remove('visible');
+                globalSearchInfo.textContent = '';
+                renderFolderList();
+                globalSearchInput.focus();
+            });
+
+            // ============================================================
+            // FOLDER DETAIL VIEW
+            // ============================================================
+            function openFolder(folderId) {
+                const folder = getFolderById(folderId);
+                if (!folder) return;
+                currentFolderId = folderId;
+                editingId = null;
+                currentFolderSearchTerm = '';
+                folderSearchInput.value = '';
+                clearFolderSearchBtn.classList.remove('visible');
+                folderSearchInfo.textContent = '';
+                currentFolderTitle.textContent = '📁 ' + folder.name;
+
+                // Clear form
+                titleInput.value = '';
+                contentInput.innerText = '';
+                saveButton.textContent = 'Save';
+                cancelEditButton.style.display = 'none';
+                showMessage('', '');
+
+                folderListView.classList.add('hidden');
+                folderDetailView.classList.remove('hidden');
+
+                renderFolderItems();
+            }
+
+            function closeFolder() {
+                currentFolderId = null;
+                editingId = null;
+                folderListView.classList.remove('hidden');
+                folderDetailView.classList.add('hidden');
+                renderFolderList();
+            }
+
+            backToFoldersBtn.addEventListener('click', closeFolder);
+
+            // Expose global functions for onclick handlers
+            window.__openFolder = (id) => openFolder(id);
+            window.__deleteFolder = (id) => {
+                const folder = getFolderById(id);
+                if (!folder) return;
+                if (!confirm(`Delete folder "${folder.name}" and all its movies? This cannot be undone.`)) return;
+                const folders = getFolders().filter(f => f.id !== id);
+                setFolders(folders);
+                renderFolderList();
+                showMessage(`Folder "${folder.name}" deleted.`, 'success');
+                setTimeout(() => showMessage('', ''), 1500);
+            };
+            window.__editItemFromSearch = (folderId, itemId) => {
+                openFolder(folderId);
+                // After opening, find item and enter edit mode
+                setTimeout(() => {
+                    const folder = getFolderById(folderId);
+                    if (!folder) return;
+                    const item = (folder.items || []).find(i => i.id === itemId);
+                    if (item) enterEditMode(item);
+                }, 50);
+            };
+
+            // ============================================================
+            // ITEM CRUD INSIDE FOLDER
+            // ============================================================
+            function renderFolderItems() {
+                const folder = getFolderById(currentFolderId);
+                if (!folder) return;
+
+                const items = folder.items || [];
+                const searchTerm = currentFolderSearchTerm.trim().toLowerCase();
+
+                let filtered = items;
+                if (searchTerm) {
+                    filtered = items.filter(item => {
+                        const title = (item.title || '').toLowerCase();
+                        const content = (item.content || '').toLowerCase();
+                        return title.includes(searchTerm) || content.includes(searchTerm);
+                    });
+                }
+
+                // Update search info
+                if (searchTerm) {
+                    folderSearchInfo.textContent = `Showing ${filtered.length} of ${items.length} items`;
+                } else {
+                    folderSearchInfo.textContent = '';
+                }
+
+                if (items.length === 0) {
+                    folderItemsList.innerHTML = '<p style="color:#999;padding:20px;text-align:center;">No movies in this folder yet.</p>';
+                    return;
+                }
+
+                if (filtered.length === 0) {
+                    folderItemsList.innerHTML = `<div class="empty-search">🔍 No movies match "${escapeHtml(currentFolderSearchTerm)}" in this folder</div>`;
+                    return;
+                }
+
+                const listHtml = filtered.map(item => {
+                    return `
+                        <div class="item-row" data-item-id="${item.id}">
+                            <button class="readLaterItem" type="button" data-action="edit" data-item-id="${item.id}">
+                                <span class="japt-line">${escapeHtml(item.title) || '(No title)'}</span>
+                                <span class="movies-line">${escapeHtml(item.content) || '(No content)'}</span>
+                            </button>
+                            <button class="action-btn edit-btn" data-action="edit" data-item-id="${item.id}">Edit</button>
+                            <button class="action-btn delete-btn" data-action="delete" data-item-id="${item.id}">Delete</button>
+                        </div>`;
+                }).join('');
+
+                folderItemsList.innerHTML = listHtml;
+
+                folderItemsList.querySelectorAll('[data-action="edit"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.getAttribute('data-item-id');
+                        const item = (folder.items || []).find(i => i.id === id);
+                        if (item) enterEditMode(item);
+                    });
+                });
+
+                folderItemsList.querySelectorAll('[data-action="delete"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.getAttribute('data-item-id');
+                        deleteItem(id);
+                    });
+                });
+            }
+
+            // Save / Update item
             saveButton.addEventListener('click', () => {
+                const folder = getFolderById(currentFolderId);
+                if (!folder) return;
+
                 let title = titleInput.value.trim();
                 const content = stripPathToFilename(contentInput.innerText.trim());
+
                 if (!title) {
                     if (editingId) {
-                        const items = getStoredItems();
-                        const existing = items.find(i => i.id === editingId);
-                        title = existing ? existing.title : `JapT${nextJapTNumber()}`;
+                        const existing = (folder.items || []).find(i => i.id === editingId);
+                        title = existing ? existing.title : `JapT${nextItemNumber(folder)}`;
                     } else {
-                        title = `JapT${nextJapTNumber()}`;
+                        title = `JapT${nextItemNumber(folder)}`;
                     }
                     titleInput.value = title;
                 }
@@ -445,40 +870,40 @@
                 showMessage(editingId ? 'Updating...' : 'Saving...', 'processing');
 
                 try {
-                    const items = getStoredItems();
+                    const folders = getFolders();
+                    const fIndex = folders.findIndex(f => f.id === currentFolderId);
+                    if (fIndex === -1) throw new Error('Folder not found.');
+
+                    const targetFolder = folders[fIndex];
+                    if (!targetFolder.items) targetFolder.items = [];
 
                     if (editingId) {
-                        const index = items.findIndex(i => i.id === editingId);
-                        if (index === -1) throw new Error('Item not found for editing.');
-
-                        items[index] = {
-                            ...items[index],
+                        const itemIndex = targetFolder.items.findIndex(i => i.id === editingId);
+                        if (itemIndex === -1) throw new Error('Item not found for editing.');
+                        targetFolder.items[itemIndex] = {
+                            ...targetFolder.items[itemIndex],
                             title,
                             content,
                             updatedAt: new Date().toISOString()
                         };
-                        setStoredItems(items);
+                        setFolders(folders);
                         showMessage(`Updated "${title}".`, 'success');
                         exitEditMode();
                     } else {
                         const newItem = {
-                            id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+                            id: generateId(),
                             title,
                             content,
                             savedAt: new Date().toISOString()
                         };
-                        items.push(newItem);
-                        setStoredItems(items);
+                        targetFolder.items.push(newItem);
+                        setFolders(folders);
                         showMessage(`Saved "${title}".`, 'success');
                     }
 
-                    // Clear form
                     titleInput.value = '';
                     contentInput.innerText = '';
-
-                    // Refresh list
-                    originalItems = getStoredItems();
-                    renderList();
+                    renderFolderItems();
                 } catch (error) {
                     console.error('Error saving:', error);
                     showMessage(`Error: ${error.message}`, 'error');
@@ -487,7 +912,6 @@
                 }
             });
 
-            // ---------- Cancel edit ----------
             cancelEditButton.addEventListener('click', () => {
                 exitEditMode();
                 showMessage('Edit cancelled.', 'processing');
@@ -497,10 +921,8 @@
                 editingId = item.id;
                 titleInput.value = item.title || '';
                 contentInput.innerText = item.content || '';
-
                 saveButton.textContent = 'Update';
                 cancelEditButton.style.display = 'inline-block';
-
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
 
@@ -512,80 +934,10 @@
                 cancelEditButton.style.display = 'none';
             }
 
-            function showMessage(text, type) {
-                messageDiv.textContent = text;
-                messageDiv.className = '';
-                if (type) messageDiv.classList.add(type);
-                messageDiv.style.display = text ? 'block' : 'none';
-            }
-
-            // ========== LIST UI ==========
-            const readLaterList = document.getElementById('readLaterList');
-            const saveJsonButton = document.getElementById('saveJsonButton');
-            const loadJsonButton = document.getElementById('loadJsonButton');
-
-            let originalItems = [];
-
-            function escapeHtml(str) {
-                if (!str) return '';
-                return String(str)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
-
-            function renderList() {
-                const allItems = [...originalItems];
-                const filteredItems = filterItems(allItems, currentSearchTerm);
-                const displayedItems = filteredItems;
-
-                // Update search info
-                updateSearchInfo(displayedItems.length, allItems.length);
-
-                if (allItems.length === 0) {
-                    readLaterList.innerHTML = '<p>No items saved yet.</p>';
-                    return;
-                }
-
-                if (displayedItems.length === 0) {
-                    readLaterList.innerHTML = `<div class="empty-search">🔍 No movies match "${escapeHtml(currentSearchTerm)}"</div>`;
-                    return;
-                }
-
-                const listHtml = displayedItems.map(item => {
-                    return `
-                        <div class="item-row" data-item-id="${item.id}">
-                            <button class="readLaterItem" type="button">
-                                <span class="japt-line">${escapeHtml(item.title) || '(No title)'}</span>
-                                <span class="movies-line">${escapeHtml(item.content) || '(No content)'}</span>
-                            </button>
-                            <button class="action-btn edit-btn" data-action="edit" data-item-id="${item.id}">Edit</button>
-                            <button class="action-btn delete-btn" data-action="delete" data-item-id="${item.id}">Delete</button>
-                        </div>`;
-                }).join('');
-
-                readLaterList.innerHTML = listHtml;
-
-                document.querySelectorAll('[data-action="edit"]').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        const id = btn.getAttribute('data-item-id');
-                        const item = originalItems.find(i => i.id === id);
-                        if (item) enterEditMode(item);
-                    });
-                });
-
-                document.querySelectorAll('[data-action="delete"]').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        const id = btn.getAttribute('data-item-id');
-                        deleteItem(id);
-                    });
-                });
-            }
-
             function deleteItem(id) {
-                const item = originalItems.find(i => i.id === id);
+                const folder = getFolderById(currentFolderId);
+                if (!folder) return;
+                const item = (folder.items || []).find(i => i.id === id);
                 if (!item) return;
 
                 const confirmed = confirm(`Delete "${item.title}"? This cannot be undone.`);
@@ -594,13 +946,13 @@
                 try {
                     if (editingId === id) exitEditMode();
 
-                    const items = getStoredItems();
-                    const filtered = items.filter(i => i.id !== id);
-                    setStoredItems(filtered);
-
-                    originalItems = filtered;
-                    renderList();
-
+                    const folders = getFolders();
+                    const fIndex = folders.findIndex(f => f.id === currentFolderId);
+                    if (fIndex === -1) return;
+                    const targetFolder = folders[fIndex];
+                    targetFolder.items = (targetFolder.items || []).filter(i => i.id !== id);
+                    setFolders(folders);
+                    renderFolderItems();
                     showMessage(`Deleted "${item.title}".`, 'success');
                 } catch (error) {
                     console.error('Delete failed:', error);
@@ -608,12 +960,29 @@
                 }
             }
 
-            // Auto load on startup
-            originalItems = getStoredItems();
-            renderList();
+            // Folder search
+            folderSearchInput.addEventListener('input', () => {
+                currentFolderSearchTerm = folderSearchInput.value;
+                clearFolderSearchBtn.classList.toggle('visible', currentFolderSearchTerm.length > 0);
+                renderFolderItems();
+            });
+
+            clearFolderSearchBtn.addEventListener('click', () => {
+                folderSearchInput.value = '';
+                currentFolderSearchTerm = '';
+                clearFolderSearchBtn.classList.remove('visible');
+                folderSearchInfo.textContent = '';
+                renderFolderItems();
+                folderSearchInput.focus();
+            });
 
             // ============================================================
-            // JSON SAVE / LOAD TO GITHUB (password protected ZIP)
+            // INITIAL RENDER
+            // ============================================================
+            renderFolderList();
+
+            // ============================================================
+            // GITHUB SYNC (same as before, adapted for folders)
             // ============================================================
             const GITHUB_USER = 'workit1990k-glitch';
             const GITHUB_REPO = 'notes';
@@ -629,35 +998,25 @@
                 return `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${ZIP_FILENAME}`;
             }
 
-            // Encrypt JSON string with AES-GCM using password-derived key
             async function encryptJson(jsonStr, password) {
                 const enc = new TextEncoder();
                 const salt = crypto.getRandomValues(new Uint8Array(16));
                 const iv = crypto.getRandomValues(new Uint8Array(12));
-
                 const keyMaterial = await crypto.subtle.importKey(
                     'raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveKey']
                 );
-
                 const key = await crypto.subtle.deriveKey(
-                    {
-                        name: 'PBKDF2',
-                        salt: salt,
-                        iterations: 100000,
-                        hash: 'SHA-256'
-                    },
+                    { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
                     keyMaterial,
                     { name: 'AES-GCM', length: 256 },
                     false,
                     ['encrypt']
                 );
-
                 const encrypted = await crypto.subtle.encrypt(
-                    { name: 'AES-GCM', iv: iv },
+                    { name: 'AES-GCM', iv },
                     key,
                     enc.encode(jsonStr)
                 );
-
                 const result = new Uint8Array(salt.length + iv.length + encrypted.byteLength);
                 result.set(salt, 0);
                 result.set(iv, salt.length);
@@ -665,91 +1024,68 @@
                 return result;
             }
 
-            // Decrypt with AES-GCM
             async function decryptJson(encryptedData, password) {
                 const enc = new TextEncoder();
                 const dec = new TextDecoder();
-
                 if (encryptedData.length < 28) throw new Error('Invalid encrypted data');
-
                 const salt = encryptedData.slice(0, 16);
                 const iv = encryptedData.slice(16, 28);
                 const ciphertext = encryptedData.slice(28);
-
                 const keyMaterial = await crypto.subtle.importKey(
                     'raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveKey']
                 );
-
                 const key = await crypto.subtle.deriveKey(
-                    {
-                        name: 'PBKDF2',
-                        salt: salt,
-                        iterations: 100000,
-                        hash: 'SHA-256'
-                    },
+                    { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
                     keyMaterial,
                     { name: 'AES-GCM', length: 256 },
                     false,
                     ['decrypt']
                 );
-
                 const decrypted = await crypto.subtle.decrypt(
-                    { name: 'AES-GCM', iv: iv },
+                    { name: 'AES-GCM', iv },
                     key,
                     ciphertext
                 );
-
                 return dec.decode(decrypted);
             }
 
-            // Save JSON to GitHub as password-protected ZIP
-            saveJsonButton.addEventListener('click', async () => {
+            // Save folders to GitHub
+            document.getElementById('saveJsonButton').addEventListener('click', async () => {
                 if (!githubToken) {
                     showMessage('Please enter your GitHub token in the field above.', 'error');
                     tokenInput.focus();
                     return;
                 }
-
-                saveJsonButton.disabled = true;
+                const btn = document.getElementById('saveJsonButton');
+                btn.disabled = true;
                 syncStatus.textContent = 'Encrypting & uploading...';
-                showMessage('Preparing JSON and uploading to GitHub...', 'processing');
+                showMessage('Preparing folders JSON and uploading to GitHub...', 'processing');
 
                 try {
-                    const items = getStoredItems();
-                    const jsonStr = JSON.stringify(items, null, 2);
-
+                    const folders = getFolders();
+                    const jsonStr = JSON.stringify(folders, null, 2);
                     const encryptedBytes = await encryptJson(jsonStr, ZIP_PASSWORD);
-
                     const zip = new JSZip();
                     zip.file('notes.json.enc', encryptedBytes);
-                    const zipBlob = await zip.generateAsync({
-                        type: 'blob',
-                        compression: 'DEFLATE'
-                    });
+                    const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
 
                     const reader = new FileReader();
-                    const base64Promise = new Promise((resolve, reject) => {
+                    const base64Content = await new Promise((resolve, reject) => {
                         reader.onload = () => resolve(reader.result.split(',')[1]);
                         reader.onerror = reject;
                         reader.readAsDataURL(zipBlob);
                     });
-                    const base64Content = await base64Promise;
 
                     let sha = null;
                     try {
                         const getRes = await fetch(getGitHubApiUrl(), {
-                            headers: {
-                                'Authorization': `token ${githubToken}`,
-                                'Accept': 'application/vnd.github.v3+json'
-                            }
+                            headers: { 'Authorization': `token ${githubToken}`, 'Accept': 'application/vnd.github.v3+json' }
                         });
                         if (getRes.ok) {
                             const data = await getRes.json();
                             sha = data.sha;
                         }
-                    } catch (e) {
-                        // File doesn't exist, will create new
-                    }
+                    } catch (e) { /* file doesn't exist */ }
 
                     const body = {
                         message: `Update ${ZIP_FILENAME} (${new Date().toISOString()})`,
@@ -774,59 +1110,56 @@
                     }
 
                     syncStatus.textContent = `Saved at ${new Date().toLocaleTimeString()}`;
-                    showMessage(`✅ Saved ${items.length} items to GitHub (${ZIP_FILENAME}).`, 'success');
+                    showMessage(`✅ Saved ${folders.length} folder(s) to GitHub.`, 'success');
                 } catch (err) {
                     console.error('Save to GitHub failed:', err);
                     syncStatus.textContent = 'Save failed';
                     showMessage(`Save error: ${err.message}`, 'error');
                 } finally {
-                    saveJsonButton.disabled = false;
+                    btn.disabled = false;
                 }
             });
 
-            // Load JSON from GitHub (password-protected ZIP)
-            loadJsonButton.addEventListener('click', async () => {
-                if (!confirm(`Load ${ZIP_FILENAME} from GitHub and replace local data? This cannot be undone.`)) return;
-
-                loadJsonButton.disabled = true;
+            // Load folders from GitHub
+            document.getElementById('loadJsonButton').addEventListener('click', async () => {
+                if (!confirm(`Load ${ZIP_FILENAME} from GitHub and replace ALL local folders and movies? This cannot be undone.`)) return;
+                const btn = document.getElementById('loadJsonButton');
+                btn.disabled = true;
                 syncStatus.textContent = 'Downloading & decrypting...';
                 showMessage(`Fetching ${ZIP_FILENAME} from GitHub...`, 'processing');
 
                 try {
                     const response = await fetch(getGitHubRawUrl() + '?t=' + Date.now());
-                    if (!response.ok) {
-                        throw new Error(`Failed to fetch ZIP: ${response.status} ${response.statusText}`);
-                    }
-
+                    if (!response.ok) throw new Error(`Failed to fetch ZIP: ${response.status} ${response.statusText}`);
                     const zipBlob = await response.blob();
-
                     const zip = await JSZip.loadAsync(zipBlob);
                     const encFile = zip.file('notes.json.enc');
-                    if (!encFile) {
-                        throw new Error('notes.json.enc not found inside the ZIP.');
-                    }
+                    if (!encFile) throw new Error('notes.json.enc not found inside the ZIP.');
 
                     const encBytes = await encFile.async('uint8array');
-
                     const jsonStr = await decryptJson(encBytes, ZIP_PASSWORD);
-
                     const parsed = JSON.parse(jsonStr);
-                    if (!Array.isArray(parsed)) {
-                        throw new Error('Decrypted data is not a valid array.');
-                    }
+                    if (!Array.isArray(parsed)) throw new Error('Decrypted data is not a valid array of folders.');
 
-                    setStoredItems(parsed);
-                    originalItems = parsed;
-                    renderList();
+                    // Validate folder structure
+                    parsed.forEach(f => {
+                        if (!f.id || !f.name) throw new Error('Invalid folder structure in loaded data.');
+                        if (!Array.isArray(f.items)) f.items = [];
+                    });
+
+                    setFolders(parsed);
+                    // Reset views
+                    closeFolder();
+                    renderFolderList();
 
                     syncStatus.textContent = `Loaded at ${new Date().toLocaleTimeString()}`;
-                    showMessage(`✅ Loaded ${parsed.length} items from GitHub.`, 'success');
+                    showMessage(`✅ Loaded ${parsed.length} folder(s) from GitHub.`, 'success');
                 } catch (err) {
                     console.error('Load from GitHub failed:', err);
                     syncStatus.textContent = 'Load failed';
                     showMessage(`Load error: ${err.message}`, 'error');
                 } finally {
-                    loadJsonButton.disabled = false;
+                    btn.disabled = false;
                 }
             });
         });
