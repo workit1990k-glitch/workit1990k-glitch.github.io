@@ -1179,16 +1179,14 @@
                     return;
                 }
 
-                // Build lines grouped by folder
-                // Format per item: "<FolderName><N> files"  e.g. "JapM1 files"
                 const lines = [];
 
                 folders.forEach(folder => {
                     const items = folder.items || [];
                     items.forEach((item, index) => {
-                        // Use folder name + sequential number (1-based) per folder
-                        const label = `${folder.name}${index + 1} files`;
-                        lines.push(label);
+                        lines.push(`${folder.name}${index + 1}`);
+                        lines.push('files');
+                        lines.push('');   // blank separator line
                     });
                 });
 
@@ -1211,7 +1209,7 @@
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
 
-                showMessage(`✅ Downloaded list of ${lines.length} item(s).`, 'success');
+                showMessage(`✅ Downloaded list of ${lines.length} line(s).`, 'success');
             });
         });
     </script>
