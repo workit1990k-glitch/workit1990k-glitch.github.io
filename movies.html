@@ -1170,7 +1170,7 @@
                 }
             });
 
-            // ---------- Download all folders & items as a .txt file ----------
+            // ---------- Download all folders & items as a .md file ----------
             document.getElementById('downloadButton').addEventListener('click', () => {
                 const folders = getFolders();
 
@@ -1179,19 +1179,12 @@
                     return;
                 }
 
-                // Build lines grouped by folder
-                // Format per item (with blank line between pairs):
-                //   rvr1
-                //   files
-                //
-                //   rvr2
-                //   files
                 const lines = [];
 
                 folders.forEach(folder => {
                     const items = folder.items || [];
                     items.forEach((item, index) => {
-                        lines.push(`${folder.name}${index + 1}`);
+                        lines.push(`**${folder.name}${index + 1}**`);
                         lines.push('files');
                         lines.push('');   // blank separator line
                     });
