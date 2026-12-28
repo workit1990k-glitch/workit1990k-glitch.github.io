@@ -132,7 +132,6 @@
             font-size: 13px;
             overflow: hidden;
             text-overflow: ellipsis;
-            white-space: nowrap;
             max-width: 100%;
         }
         .toolbar {
@@ -314,69 +313,78 @@
                 return max + 1;
             }
 
-            // ---------- Save / Update ----------
-            saveButton.addEventListener('click', () => {
-                let title = titleInput.value.trim();
-                const content = contentInput.innerText.trim();
+         // ---------- Path helper: keep only the file name ----------
+function stripPathToFilename(text) {
+    if (!text) return '';
+    // Normalize slashes
+    let s = text.replace(/\\/g, '/');
+    // Take last segment after final slash
+    const idx = s.lastIndexOf('/');
+    if (idx !== -1) s = s.slice(idx + 1);
+    return s.trim();
+}
 
-                if (!title) {
-                    // Auto-name
-                    if (editingId) {
-                        // keep existing name if editing
-                        const items = getStoredItems();
-                        const existing = items.find(i => i.id === editingId);
-                        title = existing ? existing.title : `JapT${nextJapTNumber()}`;
-                    } else {
-                        title = `JapT${nextJapTNumber()}`;
-                    }
-                    titleInput.value = title;
-                }
+// ---------- Save / Update ----------
+saveButton.addEventListener('click', () => {
+    let title = titleInput.value.trim();
+    const content = stripPathToFilename(contentInput.innerText.trim());
 
-                saveButton.disabled = true;
-                showMessage(editingId ? 'Updating...' : 'Saving...', 'processing');
+    if (!title) {
+        if (editingId) {
+            const items = getStoredItems();
+            const existing = items.find(i => i.id === editingId);
+            title = existing ? existing.title : `JapT${nextJapTNumber()}`;
+        } else {
+            title = `JapT${nextJapTNumber()}`;
+        }
+        titleInput.value = title;
+    }
 
-                try {
-                    const items = getStoredItems();
+    saveButton.disabled = true;
+    showMessage(editingId ? 'Updating...' : 'Saving...', 'processing');
 
-                    if (editingId) {
-                        const index = items.findIndex(i => i.id === editingId);
-                        if (index === -1) throw new Error('Item not found for editing.');
+    try {
+        const items = getStoredItems();
 
-                        items[index] = {
-                            ...items[index],
-                            title,
-                            content,
-                            updatedAt: new Date().toISOString()
-                        };
-                        setStoredItems(items);
-                        showMessage(`Updated "${title}".`, 'success');
-                        exitEditMode();
-                    } else {
-                        const newItem = {
-                            id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
-                            title,
-                            content,
-                            savedAt: new Date().toISOString()
-                        };
-                        items.push(newItem);
-                        setStoredItems(items);
-                        showMessage(`Saved "${title}".`, 'success');
-                    }
+        if (editingId) {
+            const index = items.findIndex(i => i.id === editingId);
+            if (index === -1) throw new Error('Item not found for editing.');
 
-                    // Clear form
-                    titleInput.value = '';
-                    contentInput.innerText = '';
+            items[index] = {
+                ...items[index],
+                title,
+                content,
+                updatedAt: new Date().toISOString()
+            };
+            setStoredItems(items);
+            showMessage(`Updated "${title}".`, 'success');
+            exitEditMode();
+        } else {
+            const newItem = {
+                id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+                title,
+                content,
+                savedAt: new Date().toISOString()
+            };
+            items.push(newItem);
+            setStoredItems(items);
+            showMessage(`Saved "${title}".`, 'success');
+        }
 
-                    // Refresh list
-                    originalItems = getStoredItems();
-                    renderList();
-                } catch (error) {
-                    console.error('Error saving:', error);
-                    showMessage(`Error: ${error.message}`, 'error');
-                } finally {
-                    saveButton.disabled = false;
-                }
-            });
+        // Clear form
+        titleInput.value = '';
+        contentInput.innerText = '';
+
+        // Refresh list
+        originalItems = getStoredItems();
+        renderList();
+    } catch (error) {
+        console.error('Error saving:', error);
+        showMessage(`Error: ${error.message}`, 'error');
+    } finally {
+        saveButton.disabled = false;
+    }
+});
 
             // ---------- Cancel edit ----------
             cancelEditButton.addEventListener('click', () => {
