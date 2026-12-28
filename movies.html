@@ -1056,7 +1056,7 @@
                 return dec.decode(decrypted);
             }
 
-            // Save folders to GitHub
+              // Save folders to GitHub
             document.getElementById('saveJsonButton').addEventListener('click', async () => {
                 if (!githubToken) {
                     showMessage('Please enter your GitHub token in the field above.', 'error');
@@ -1168,50 +1168,50 @@
                 } finally {
                     btn.disabled = false;
                 }
+            });
 
-                document.getElementById('downloadButton').addEventListener('click', () => {
-    const folders = getFolders();
+            // ---------- Download all folders & items as a .txt file ----------
+            document.getElementById('downloadButton').addEventListener('click', () => {
+                const folders = getFolders();
 
-    if (folders.length === 0) {
-        showMessage('No folders to download.', 'error');
-        return;
-    }
+                if (folders.length === 0) {
+                    showMessage('No folders to download.', 'error');
+                    return;
+                }
 
-    // Build lines grouped by folder
-    // Format per item: "<FolderName><N> files"  e.g. "JapM1 files"
-    const lines = [];
+                // Build lines grouped by folder
+                // Format per item: "<FolderName><N> files"  e.g. "JapM1 files"
+                const lines = [];
 
-    folders.forEach(folder => {
-        const items = folder.items || [];
-        items.forEach((item, index) => {
-            // Use folder name + sequential number (1-based) per folder
-            const label = `${folder.name}${index + 1} files`;
-            lines.push(label);
-        });
-    });
+                folders.forEach(folder => {
+                    const items = folder.items || [];
+                    items.forEach((item, index) => {
+                        // Use folder name + sequential number (1-based) per folder
+                        const label = `${folder.name}${index + 1} files`;
+                        lines.push(label);
+                    });
+                });
 
-    if (lines.length === 0) {
-        showMessage('No items found in any folder.', 'error');
-        return;
-    }
+                if (lines.length === 0) {
+                    showMessage('No items found in any folder.', 'error');
+                    return;
+                }
 
-    const textContent = lines.join('\n');
+                const textContent = lines.join('\n');
 
-    // Create and trigger download
-    const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+                // Create and trigger download
+                const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
 
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `movies-list-${new Date().toISOString().slice(0, 10)}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `movies-list-${new Date().toISOString().slice(0, 10)}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
 
-    showMessage(`✅ Downloaded list of ${lines.length} item(s).`, 'success');
-});
-                
+                showMessage(`✅ Downloaded list of ${lines.length} item(s).`, 'success');
             });
         });
     </script>
