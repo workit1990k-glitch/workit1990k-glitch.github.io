@@ -6,6 +6,9 @@
   const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
   const CDN_HOST_RE = /(?:surrit|nineyu|fourhoi)(?:\.com|\.store)/i;
 
+  // Pin the native fetch once — the page may wrap window.fetch later.
+  const nativeFetch = window.fetch.bind(window);
+
   const sniffed = new Set();
   const state = {
     open: false,
@@ -175,7 +178,7 @@
   // ---------- fetch helpers ----------
   function request(url, opts = {}) {
     const { method = 'GET', headers = {}, responseType = 'text', body } = opts;
-    return fetch(url, { method, headers, body }).then(async (res) => {
+    return nativeFetch(url, { method, headers, body }).then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       if (responseType === 'arraybuffer') return { status: res.status, response: await res.arrayBuffer(), finalUrl: res.url };
       return { status: res.status, response: await res.text(), finalUrl: res.url };
@@ -186,19 +189,34 @@
     return CDN_HOST_RE.test(url) || /\.m3u8(\?|#|$)/i.test(url);
   }
 
+  // CDN requests: always carry Referer + Origin. Retry once without referrer policy
+  // if the CDN rejects the first attempt.
+  function cdnInit() {
+    return {
+      credentials: 'omit',
+      mode: 'cors',
+      referrer: location.href,
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      headers: { Accept: '*/*', Origin: location.origin },
+    };
+  }
+
   async function fetchText(url, headers) {
     if (isCdnUrl(url)) {
+      const init = cdnInit();
       try {
-        const w = window;
-        const res = await (w.fetch || fetch).call(w, url, {
-          credentials: 'omit', mode: 'cors', referrer: location.href, headers: { Accept: '*/*' },
-        });
+        const res = await nativeFetch(url, init);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.text();
-      } catch {
-        const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return await res.text();
+      } catch (e) {
+        const status = Number((e.message || '').match(/HTTP (\d+)/)?.[1] || 0);
+        // 401/403: try once with no-referrer-policy, otherwise bail fast.
+        if (status === 401 || status === 403) {
+          const res = await nativeFetch(url, { ...init, referrerPolicy: 'no-referrer' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.text();
+        }
+        throw e;
       }
     }
     const res = await request(url, { headers });
@@ -207,20 +225,22 @@
 
   async function fetchBuffer(url, headers) {
     if (isCdnUrl(url)) {
+      const init = cdnInit();
       try {
-        const w = window;
-        const res = await (w.fetch || fetch).call(w, url, {
-          credentials: 'omit', mode: 'cors', referrer: location.href, headers: { Accept: '*/*' },
-        });
+        const res = await nativeFetch(url, init);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.arrayBuffer();
-      } catch {
-        const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return await res.arrayBuffer();
+      } catch (e) {
+        const status = Number((e.message || '').match(/HTTP (\d+)/)?.[1] || 0);
+        if (status === 401 || status === 403) {
+          const res = await nativeFetch(url, { ...init, referrerPolicy: 'no-referrer' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.arrayBuffer();
+        }
+        throw e;
       }
     }
-    const res = await request(url, { responseType: 'arraybuffer', headers, timeout: 60000 });
+    const res = await request(url, { responseType: 'arraybuffer', headers });
     return res.response;
   }
 
@@ -444,13 +464,30 @@
     try {
       const fileHandle = await window.showSaveFilePicker({
         suggestedName: filename,
-        types: types || [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }],
+        types: types || [{ description: 'MPEG-TS video', accept: { 'video/mp2t': ['.ts', '.mp4'] } }],
       });
       return { kind: 'file', fileHandle };
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
       return { kind: 'blob', fallback: true };
     }
+  }
+
+  // Mobile-friendly anchor download: survives async chains better than a bare click().
+  function triggerAnchorDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    // Defer the click a tick so iOS Safari registers it after the async work.
+    setTimeout(() => {
+      try { a.click(); } catch {}
+      setTimeout(() => { try { a.remove(); } catch {} }, 1000);
+    }, 30);
+    return url;
   }
 
   // ---------- download cover ----------
@@ -497,10 +534,7 @@
         toast(`Cover saved: ${filename}`);
       } else {
         const blob = new Blob([bytes], { type: mime });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = filename; a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        triggerAnchorDownload(blob, filename);
         toast(`Cover saved: ${filename}`);
       }
     } catch (e) {
@@ -549,13 +583,20 @@
         }
       } else {
         outChunks.push(part);
+        // Yield to the event loop on large blobs so the tab stays responsive
+        // (also helps mobile browsers keep the async chain alive).
+        if (outBytes > 48 * 1024 * 1024 && outBytes % (16 * 1024 * 1024) < part.byteLength) {
+          await new Promise(r => setTimeout(r, 0));
+        }
       }
     }
 
     const total = media.segments.length;
     let done = 0;
     const started = performance.now();
-    const concurrency = Math.min(6, total);
+    // Lower concurrency on the blob path: fewer in-flight requests = less CDN throttling,
+    // and mobile networks handle 4 parallel segments better than 6.
+    const concurrency = Math.min(preset?.kind === 'file' ? 6 : 4, total);
     let cursor = 0;
     let nextWrite = 0;
     const ready = new Map();
@@ -572,6 +613,13 @@
           return buf;
         } catch (e) {
           lastErr = e;
+          const status = Number((e.message || '').match(/HTTP (\d+)/)?.[1] || 0);
+          // 401/403: deterministic — retry once after the fetchBuffer fallback, then give up.
+          if (status === 401 || status === 403) {
+            if (attempt === 0) { await new Promise(r => setTimeout(r, 250)); continue; }
+            throw e;
+          }
+          if (status >= 400 && status < 500 && status !== 429) throw e;
           await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
         }
       }
@@ -626,11 +674,7 @@
         return { mode: 'file', handle: fileHandle, filename, bytes: outBytes };
       }
       const blob = new Blob(outChunks, { type: 'video/mp2t' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
+      const url = triggerAnchorDownload(blob, filename);
       return { mode: 'blob', blobUrl: url, filename, bytes: blob.size };
     } catch (err) {
       clearInterval(heartbeat);
@@ -647,12 +691,13 @@
   // ---------- UI ----------
   const CSS = `
 :host { all: initial; position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 2147483647 !important; pointer-events: none !important; }
-* { box-sizing: border-box; }
-.wrap { position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; font-family: system-ui, -apple-system, sans-serif; color: #f3efe6; --bg: #0c0c0e; --bg2: #141416; --bg3: #1c1c20; --line: rgba(255,255,255,.08); --t: #f3efe6; --dim: #8c877e; --gold: #c6a46c; --gold2: #e6d3ae; --ok: #7ea37e; --bad: #c9736b; --shadow: 0 24px 80px rgba(0,0,0,.48); }
-button { font: inherit; color: inherit; cursor: pointer; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.wrap { position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3efe6; --bg: #0c0c0e; --bg2: #141416; --bg3: #1c1c20; --line: rgba(255,255,255,.08); --t: #f3efe6; --dim: #8c877e; --gold: #c6a46c; --gold2: #e6d3ae; --ok: #7ea37e; --bad: #c9736b; --shadow: 0 24px 80px rgba(0,0,0,.48); }
+button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .fab, .panel.on, .toast.on { pointer-events: auto; }
-.fab { position: fixed; top: 16px; right: 16px; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 14px; background: rgba(20,20,22,.86); backdrop-filter: blur(18px); color: var(--gold2); display: grid; place-items: center; box-shadow: var(--shadow); transition: transform .2s ease, border-color .2s, opacity .2s; }
+.fab { position: fixed; top: 16px; right: 16px; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 14px; background: rgba(20,20,22,.86); backdrop-filter: blur(18px); color: var(--gold2); display: grid; place-items: center; box-shadow: var(--shadow); transition: transform .2s ease, border-color .2s, opacity .2s; touch-action: manipulation; }
 .fab:hover { transform: translateY(-1px); border-color: rgba(198,164,108,.45); }
+.fab:active { transform: scale(.96); }
 .fab svg { width: 20px; height: 20px; }
 .fab .dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 99px; background: var(--gold); box-shadow: 0 0 0 3px rgba(198,164,108,.18); }
 .panel { position: fixed; top: 16px; right: 16px; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 32px); background: linear-gradient(180deg, rgba(20,20,22,.96), rgba(12,12,14,.98)); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); backdrop-filter: blur(28px); display: flex; flex-direction: column; overflow: hidden; transform: translateY(-12px); opacity: 0; visibility: hidden; pointer-events: none; transition: transform .24s cubic-bezier(.22,1,.36,1), opacity .2s ease, visibility .2s; }
@@ -661,27 +706,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mark { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; color: var(--gold); background: linear-gradient(180deg, #24221d, #171614); border: 1px solid rgba(198,164,108,.22); }
 .mark svg { width: 18px; height: 18px; }
 .who { min-width: 0; flex: 1; }
-.code { font-size: 15px; letter-spacing: .04em; font-weight: 620; }
+.code { font-size: 15px; letter-spacing: .04em; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub { margin-top: 3px; color: var(--dim); font-size: 12px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.icon { width: 32px; height: 32px; border: 0; background: transparent; color: var(--dim); border-radius: 9px; display: grid; place-items: center; }
+.icon { width: 36px; height: 36px; border: 0; background: transparent; color: var(--dim); border-radius: 10px; display: grid; place-items: center; flex: none; touch-action: manipulation; }
 .icon:hover { background: var(--bg3); color: var(--t); }
+.icon:active { background: var(--bg3); }
 .icon svg { width: 16px; height: 16px; }
-.body { flex: 1 1 auto; overflow: auto; padding: 0 16px 18px; min-height: 0; max-height: min(70vh, 560px); }
+.body { flex: 1 1 auto; overflow: auto; padding: 0 16px 18px; min-height: 0; max-height: min(70vh, 560px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .body::-webkit-scrollbar { width: 8px; }
 .body::-webkit-scrollbar-thumb { background: #2a2a2e; border-radius: 99px; }
 .k { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
-.cover-preview { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; object-fit: cover; background: #0a0a0c; border: 1px solid var(--line); display: block; margin-bottom: 12px; }
 .cover-row { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; margin-bottom: 12px; }
 .cover-thumb { width: 96px; height: 60px; border-radius: 9px; object-fit: cover; background: #0a0a0c; border: 1px solid var(--line); display: block; }
 .cover-meta { min-width: 0; }
 .cover-meta .lbl { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .cover-meta .val { font-size: 12px; color: var(--t); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { border: 1px solid var(--line); background: #121214; color: var(--t); border-radius: 999px; padding: 6px 11px; font-size: 12px; }
+.chip { border: 1px solid var(--line); background: #121214; color: var(--t); border-radius: 999px; padding: 8px 12px; font-size: 12px; min-height: 36px; touch-action: manipulation; }
 .chip.on { border-color: rgba(198,164,108,.55); background: rgba(198,164,108,.12); color: var(--gold2); }
 .actions { display: grid; gap: 8px; margin-top: 16px; }
-.btn { height: 42px; border-radius: 12px; border: 1px solid transparent; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13.5px; }
+.btn { height: 44px; border-radius: 12px; border: 1px solid transparent; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13.5px; touch-action: manipulation; }
 .btn svg { width: 16px; height: 16px; }
+.btn:active { transform: scale(.98); }
 .btn.pri { background: linear-gradient(180deg, #d4b57d, #b79252); color: #1a140c; font-weight: 620; }
 .btn.pri:disabled { opacity: .45; cursor: not-allowed; }
 .btn.ghost { background: #141416; border-color: var(--line); color: var(--t); }
@@ -689,14 +735,50 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .progress { margin-top: 16px; padding: 12px; border-radius: 14px; background: #101012; border: 1px solid var(--line); }
 .bar { height: 4px; border-radius: 99px; background: #232326; overflow: hidden; }
 .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #9a7a45, #e6d3ae); transition: width .2s; }
-.pmeta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: var(--dim); }
+.pmeta { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--dim); flex-wrap: wrap; }
 .hint { margin-top: 14px; color: var(--dim); font-size: 12px; line-height: 1.55; }
 .empty { color: var(--dim); font-size: 13px; line-height: 1.6; padding: 18px 4px; }
-.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(12px); background: #1b1b1f; border: 1px solid var(--line); color: var(--t); padding: 8px 12px; border-radius: 10px; font-size: 12px; opacity: 0; transition: .2s ease; pointer-events: none; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(12px); background: #1b1b1f; border: 1px solid var(--line); color: var(--t); padding: 10px 14px; border-radius: 12px; font-size: 12px; opacity: 0; transition: .2s ease; pointer-events: none; max-width: calc(100vw - 32px); text-align: center; z-index: 2147483647; }
 .toast.on { opacity: 1; transform: translateX(-50%); }
+
+/* ---------- mobile: bottom sheet ---------- */
 @media (max-width: 640px) {
-  .fab { top: 10px; right: 10px; }
-  .panel { top: 10px; right: 10px; left: 10px; width: auto; max-height: calc(100vh - 20px); border-radius: 18px; }
+  .fab { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); right: 16px; width: 48px; height: 48px; border-radius: 16px; }
+  .fab svg { width: 22px; height: 22px; }
+  .panel {
+    top: auto; right: 0; left: 0; bottom: 0;
+    width: 100%; max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    border-radius: 22px 22px 0 0;
+    border-left: 0; border-right: 0; border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transform: translateY(100%);
+  }
+  .panel.on { transform: none; }
+  .panel::before {
+    content: "";
+    display: block;
+    width: 40px; height: 4px;
+    border-radius: 99px;
+    background: rgba(255,255,255,.18);
+    margin: 8px auto 0;
+    flex: none;
+  }
+  .head { padding: 12px 16px 8px; }
+  .body { max-height: calc(100dvh - 140px); padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  .row2 { grid-template-columns: 1fr 1fr; }
+  .btn { height: 48px; font-size: 14px; }
+  .chip { min-height: 40px; padding: 9px 14px; font-size: 13px; }
+  .cover-row { grid-template-columns: 88px 1fr; }
+  .cover-thumb { width: 88px; height: 55px; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* very short screens (landscape phones) */
+@media (max-height: 480px) {
+  .body { max-height: calc(100dvh - 110px); }
+  .cover-row { display: none; }
+}
 }`;
 
   const ICONS = {
@@ -716,19 +798,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
     const shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = `<style>${CSS}</style>
       <div class="wrap">
-        <button class="fab" id="fab" title="MissAV Downloader">${ICONS.down}<i class="dot" hidden></i></button>
-        <aside class="panel" id="panel">
+        <button class="fab" id="fab" title="MissAV Downloader" aria-label="Open downloader">${ICONS.down}<i class="dot" hidden></i></button>
+        <aside class="panel" id="panel" role="dialog" aria-label="Downloader">
           <div class="head">
             <div class="mark">${ICONS.logo}</div>
             <div class="who">
               <div class="code" id="code">MissAV Downloader</div>
               <div class="sub" id="sub">Detecting page…</div>
             </div>
-            <button class="icon" id="close">${ICONS.close}</button>
+            <button class="icon" id="close" aria-label="Close">${ICONS.close}</button>
           </div>
           <div class="body" id="body"></div>
         </aside>
-        <div class="toast" id="toast"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
       </div>`;
     document.documentElement.appendChild(host);
     root = shadow;
@@ -744,6 +826,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
     ui.fab.addEventListener('click', () => setOpen(!state.open));
     ui.close.addEventListener('click', () => setOpen(false));
     ui.body.addEventListener('click', onBodyClick);
+
+    // Backdrop click closes the sheet on mobile (click on the dimmed wrap area).
+    shadow.querySelector('.wrap').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget && state.open) setOpen(false);
+    });
+
+    // Escape key closes on desktop.
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.open) setOpen(false);
+    });
   }
 
   function setOpen(open) {
@@ -764,7 +856,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
     ui.toast.textContent = msg;
     ui.toast.classList.add('on');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => ui.toast.classList.remove('on'), 1800);
+    toast._t = setTimeout(() => ui.toast.classList.remove('on'), 2000);
   }
 
   function copyText(v) {
@@ -865,6 +957,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
     const base = sanitizeName(pageCode() || 'missav');
     const filename = `${base}${qTag ? ' ' + qTag : ''}.ts`;
 
+    // IMPORTANT: picker MUST be the first await in this handler, otherwise the
+    // user-gesture is consumed and showSaveFilePicker throws SecurityError
+    // (which silently falls back to the blob path — the source of the 403s).
     let preset;
     try { preset = await chooseSaveTarget(filename); }
     catch (err) {
@@ -872,6 +967,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
       preset = { kind: 'blob' };
     }
     if (preset.fallback) toast('Picker unavailable, using browser download');
+    console.log('[mav-dl] save target:', preset.kind, preset.fallback ? '(fallback)' : '');
 
     const ctrl = new AbortController();
     state.abort = ctrl;
