@@ -189,35 +189,23 @@
     return CDN_HOST_RE.test(url) || /\.m3u8(\?|#|$)/i.test(url);
   }
 
-  // CDN requests: always carry Referer + Origin. Retry once without referrer policy
-  // if the CDN rejects the first attempt.
+  // CDN requests: match the player's request shape exactly.
+  // No Origin header, no referrerPolicy override — the player sends neither,
+  // and adding them makes the request trivially distinguishable from playback.
   function cdnInit() {
     return {
       credentials: 'omit',
       mode: 'cors',
       referrer: location.href,
-      referrerPolicy: 'strict-origin-when-cross-origin',
-      headers: { Accept: '*/*', Origin: location.origin },
+      headers: { Accept: '*/*' },
     };
   }
 
   async function fetchText(url, headers) {
     if (isCdnUrl(url)) {
-      const init = cdnInit();
-      try {
-        const res = await nativeFetch(url, init);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return await res.text();
-      } catch (e) {
-        const status = Number((e.message || '').match(/HTTP (\d+)/)?.[1] || 0);
-        // 401/403: try once with no-referrer-policy, otherwise bail fast.
-        if (status === 401 || status === 403) {
-          const res = await nativeFetch(url, { ...init, referrerPolicy: 'no-referrer' });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return await res.text();
-        }
-        throw e;
-      }
+      const res = await nativeFetch(url, cdnInit());
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.text();
     }
     const res = await request(url, { headers });
     return String(res.response || '');
@@ -225,20 +213,9 @@
 
   async function fetchBuffer(url, headers) {
     if (isCdnUrl(url)) {
-      const init = cdnInit();
-      try {
-        const res = await nativeFetch(url, init);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return await res.arrayBuffer();
-      } catch (e) {
-        const status = Number((e.message || '').match(/HTTP (\d+)/)?.[1] || 0);
-        if (status === 401 || status === 403) {
-          const res = await nativeFetch(url, { ...init, referrerPolicy: 'no-referrer' });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return await res.arrayBuffer();
-        }
-        throw e;
-      }
+      const res = await nativeFetch(url, cdnInit());
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.arrayBuffer();
     }
     const res = await request(url, { responseType: 'arraybuffer', headers });
     return res.response;
@@ -407,7 +384,16 @@
   }
 
   async function loadQualities(playlistUrl) {
-    const text = await fetchText(playlistUrl);
+    let text;
+    try {
+      text = await fetchText(playlistUrl);
+    } catch (e) {
+      const status = Number((e.message || '').match(/HTTP (\d+)/)?.[1] || 0);
+      if (status === 403) {
+        throw new Error('CDN blocked this session (403). Reload the page or wait a few minutes, then try again.');
+      }
+      throw e;
+    }
     const variants = parseMasterPlaylist(text, playlistUrl);
     await Promise.all(variants.map(async (item) => {
       try {
@@ -473,7 +459,9 @@
     }
   }
 
-  // Mobile-friendly anchor download: survives async chains better than a bare click().
+  // Anchor download: click synchronously, never revoke the URL.
+  // Revoking early causes ERR_FILE_NOT_FOUND on mobile when the browser hasn't
+  // started reading the blob yet. Leaking one URL per download is acceptable.
   function triggerAnchorDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -482,11 +470,8 @@
     a.rel = 'noopener';
     a.style.display = 'none';
     document.body.appendChild(a);
-    // Defer the click a tick so iOS Safari registers it after the async work.
-    setTimeout(() => {
-      try { a.click(); } catch {}
-      setTimeout(() => { try { a.remove(); } catch {} }, 1000);
-    }, 30);
+    a.click();
+    setTimeout(() => { try { a.remove(); } catch {} }, 5000);
     return url;
   }
 
@@ -583,8 +568,6 @@
         }
       } else {
         outChunks.push(part);
-        // Yield to the event loop on large blobs so the tab stays responsive
-        // (also helps mobile browsers keep the async chain alive).
         if (outBytes > 48 * 1024 * 1024 && outBytes % (16 * 1024 * 1024) < part.byteLength) {
           await new Promise(r => setTimeout(r, 0));
         }
@@ -594,9 +577,9 @@
     const total = media.segments.length;
     let done = 0;
     const started = performance.now();
-    // Lower concurrency on the blob path: fewer in-flight requests = less CDN throttling,
-    // and mobile networks handle 4 parallel segments better than 6.
-    const concurrency = Math.min(preset?.kind === 'file' ? 6 : 4, total);
+    // Concurrency 2: matches the player's ~2-3 segment lookahead. More than
+    // that is a bot signature and gets the session banned.
+    const concurrency = Math.min(2, total);
     let cursor = 0;
     let nextWrite = 0;
     const ready = new Map();
@@ -614,11 +597,7 @@
         } catch (e) {
           lastErr = e;
           const status = Number((e.message || '').match(/HTTP (\d+)/)?.[1] || 0);
-          // 401/403: deterministic — retry once after the fetchBuffer fallback, then give up.
-          if (status === 401 || status === 403) {
-            if (attempt === 0) { await new Promise(r => setTimeout(r, 250)); continue; }
-            throw e;
-          }
+          if (status === 401 || status === 403) throw e; // deterministic — don't retry
           if (status >= 400 && status < 500 && status !== 429) throw e;
           await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
         }
@@ -655,6 +634,8 @@
           done++;
           report();
         }
+        // Pace the loop so two workers don't hammer the CDN back-to-back.
+        await new Promise(r => setTimeout(r, 150));
       }
     });
 
@@ -827,12 +808,10 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: non
     ui.close.addEventListener('click', () => setOpen(false));
     ui.body.addEventListener('click', onBodyClick);
 
-    // Backdrop click closes the sheet on mobile (click on the dimmed wrap area).
     shadow.querySelector('.wrap').addEventListener('click', (e) => {
       if (e.target === e.currentTarget && state.open) setOpen(false);
     });
 
-    // Escape key closes on desktop.
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && state.open) setOpen(false);
     });
@@ -957,9 +936,9 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: non
     const base = sanitizeName(pageCode() || 'missav');
     const filename = `${base}${qTag ? ' ' + qTag : ''}.ts`;
 
-    // IMPORTANT: picker MUST be the first await in this handler, otherwise the
-    // user-gesture is consumed and showSaveFilePicker throws SecurityError
-    // (which silently falls back to the blob path — the source of the 403s).
+    // Picker MUST be the first await in this handler — otherwise the user
+    // gesture is consumed and showSaveFilePicker throws SecurityError, which
+    // silently falls back to the blob path.
     let preset;
     try { preset = await chooseSaveTarget(filename); }
     catch (err) {
@@ -971,9 +950,8 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: non
 
     const ctrl = new AbortController();
     state.abort = ctrl;
-    if (state.download?.blobUrl) {
-      try { URL.revokeObjectURL(state.download.blobUrl); } catch {}
-    }
+    // Do NOT revoke the previous blob URL here — the browser may still be
+    // reading it. Leaking one URL per download is fine.
     state.download = { running: true, finished: false, done: 0, total: 0, bytes: 0, outBytes: 0, speed: 0, eta: 0, pct: 0 };
     render();
 
@@ -1031,7 +1009,8 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: non
       state.selected = 0;
       render();
     } catch (e) {
-      if (force) toast(e?.message || 'Parse failed');
+      const msg = e?.message || 'Parse failed';
+      if (force || /403|blocked/i.test(msg)) toast(msg);
       render();
     } finally {
       state.booting = false;
